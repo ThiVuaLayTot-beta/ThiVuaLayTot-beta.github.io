@@ -260,10 +260,9 @@
  *  2. Điều hướng (menu mobile, dropdown, đánh dấu trang hiện tại)
  *  3. Cuộn trang (nút lên đầu, timeline)
  *  4. Tìm kiếm toàn site (Ctrl+K)
- *  5. Tiện ích đọc bài (thời gian đọc, mục lục, nút sao chép)
- *  6. Hiệu ứng thẻ (ánh sáng theo con trỏ, hiện dần)
+ *  5. Hiệu ứng thẻ (ánh sáng theo con trỏ, hiện dần)
  *
- * Số liệu thống kê trang chủ do home.js xử lý. Toàn bộ nằm trong IIFE; chỉ
+ * Tiện ích đọc bài do post.js xử lý (chỉ layout post); số liệu thống kê trang chủ do home.js xử lý. Toàn bộ nằm trong IIFE; chỉ
  * window.removeVietnameseTones được công khai (schedule.js, category-filter.js dùng).
  */
 (() => {
@@ -834,140 +833,7 @@ function initializeGlobalSearch({ mobileNav, closeMobileNav }) {
     });
 }
 
-/* ============================ 5. Tiện ích đọc bài ============================ */
-
-const WORDS_PER_MINUTE = 200;
-const COPY_FEEDBACK_MS = 1600;
-
-/** Sao chép văn bản; dùng execCommand khi trình duyệt không có Clipboard API. */
-async function copyTextToClipboard(value) {
-    const text = String(value ?? "");
-    if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
-        return;
-    }
-    const textarea = document.createElement("textarea");
-    textarea.value = text;
-    textarea.setAttribute("readonly", "");
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-    textarea.select();
-    const copied = document.execCommand("copy");
-    textarea.remove();
-    if (!copied) throw new Error("Trình duyệt không hỗ trợ sao chép.");
-}
-
-/**
- * Nút sao chép: hiện phản hồi ngắn rồi trả về nhãn gốc. Nhãn gốc được ghi nhớ
- * một lần, nên bấm liên tiếp hoặc sau lỗi không làm kẹt nhãn phản hồi.
- */
-function bindCopyButton(button, getText, { errorLabel }) {
-    const originalLabel = button.textContent.trim();
-    let resetTimer = 0;
-
-    const flash = (label, copied) => {
-        window.clearTimeout(resetTimer);
-        button.textContent = label;
-        button.classList.toggle("is-copied", copied);
-        resetTimer = window.setTimeout(() => {
-            button.textContent = originalLabel;
-            button.classList.remove("is-copied");
-        }, COPY_FEEDBACK_MS);
-    };
-
-    button.addEventListener("click", async () => {
-        try {
-            await copyTextToClipboard(getText());
-            flash("Đã sao chép", true);
-        } catch (error) {
-            console.error(error);
-            flash(errorLabel, false);
-        }
-    });
-}
-
-function showReadingTime(article) {
-    const wordCount = (article.textContent || "").trim().split(/\s+/).filter(Boolean).length;
-    const badge = document.querySelector(".reading-time");
-    if (badge) badge.textContent = `${Math.max(1, Math.ceil(wordCount / WORDS_PER_MINUTE))} phút đọc`;
-}
-
-function buildTableOfContents(article) {
-    const headings = Array.from(article.querySelectorAll("h2,h3"));
-    if (headings.length < 2 || article.querySelector("#post-toc")) return;
-
-    const toc = document.createElement("nav");
-    toc.id = "post-toc";
-    toc.className = "post-toc";
-    toc.setAttribute("aria-label", "Mục lục bài viết");
-    const label = document.createElement("strong");
-    label.textContent = "Mục lục";
-    const list = document.createElement("ol");
-    const usedIds = new Set();
-
-    headings.forEach((heading, headingIndex) => {
-        let base = heading.id ||
-            removeVietnameseTones(heading.textContent).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-        if (!base) base = "muc-" + (headingIndex + 1);
-
-        let id = base;
-        let suffix = 2;
-        while (usedIds.has(id) || (byId(id) && heading.id !== id)) id = base + "-" + suffix++;
-        usedIds.add(id);
-        heading.id = id;
-
-        const item = document.createElement("li");
-        if (heading.tagName === "H3") item.classList.add("post-toc__subitem");
-        const link = document.createElement("a");
-        link.href = "#" + id;
-        link.textContent = heading.textContent.trim();
-        item.appendChild(link);
-        list.appendChild(item);
-    });
-
-    toc.append(label, list);
-    article.insertBefore(toc, article.firstChild);
-}
-
-function addCopyButtons(article) {
-    const copyPage = byId("copy-page-link");
-    if (copyPage && copyPage.dataset.initialized !== "true") {
-        copyPage.dataset.initialized = "true";
-        bindCopyButton(copyPage, () => window.location.href, { errorLabel: "Không sao chép được" });
-    }
-
-    article.querySelectorAll("pre").forEach((pre) => {
-        if (pre.querySelector(".copy-code-btn")) return;
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "copy-code-btn";
-        button.textContent = "Sao chép mã";
-        bindCopyButton(button, () => pre.querySelector("code")?.textContent || pre.textContent, { errorLabel: "Lỗi sao chép" });
-        pre.appendChild(button);
-    });
-
-    article.querySelectorAll(".tournament-code,[data-tournament-code]").forEach((element) => {
-        if (element.dataset.copyButtonAdded === "true") return;
-        element.dataset.copyButtonAdded = "true";
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "copy-code-btn copy-code-btn--inline";
-        button.textContent = "Sao chép mã";
-        bindCopyButton(button, () => element.dataset.tournamentCode || element.textContent.trim(), { errorLabel: "Lỗi sao chép" });
-        element.insertAdjacentElement("afterend", button);
-    });
-}
-
-function initializeReadingUtilities() {
-    const article = document.querySelector(".post-contents");
-    if (!article) return;
-    showReadingTime(article);
-    buildTableOfContents(article);
-    addCopyButtons(article);
-}
-
-/* ============================ 6. Hiệu ứng thẻ ============================ */
+/* ============================ 5. Hiệu ứng thẻ ============================ */
 
 // Thẻ có ánh sáng theo con trỏ (trang chủ + các trang con).
 const POINTER_CARD_SELECTOR = [
@@ -1032,7 +898,6 @@ onReady(() => {
     const navigation = initializeNavigation();
     initializeScrollEffects();
     initializeGlobalSearch(navigation);
-    initializeReadingUtilities();
     initializeCardEffects();
 });
 })();

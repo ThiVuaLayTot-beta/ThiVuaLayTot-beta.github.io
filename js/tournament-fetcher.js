@@ -7,7 +7,7 @@
  *  2. Tải metadata của mọi giải để gắn khoá sắp xếp/lọc cho dòng giữ chỗ, rồi sắp xếp một lần.
  *  3. Mỗi giải tải bảng điểm cuối và thay đúng dòng giữ chỗ của nó; avatar tải sau khi dòng đã được vẽ.
  *
- * Phụ thuộc: tournament-common.js (nạp trước), search-events.js (lọc/sắp xếp bảng).
+ * Phụ thuộc: tournament-table.js (nạp trước): tiện ích dữ liệu + lọc/sắp xếp bảng.
  */
 (() => {
 'use strict';

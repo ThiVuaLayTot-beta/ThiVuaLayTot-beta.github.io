@@ -8,7 +8,7 @@
  *  3. Dữ liệu chi tiết (giải của tháng, thành tích của kỳ thủ) giữ trong bộ nhớ và chỉ tra khi người
  *     dùng bấm; không nhét JSON vào thuộc tính data-* của DOM.
  *
- * Phụ thuộc: tournament-common.js (nạp trước), search-events.js (lọc/sắp xếp bảng).
+ * Phụ thuộc: tournament-table.js (nạp trước): tiện ích dữ liệu + lọc/sắp xếp bảng.
  */
 (() => {
 'use strict';
