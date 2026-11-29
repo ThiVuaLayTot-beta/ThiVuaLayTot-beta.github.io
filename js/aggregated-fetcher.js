@@ -1,15 +1,4 @@
-/**
- * Trang tổng hợp theo tháng (CTTQ): mỗi dòng là một tháng với top 6 kỳ thủ theo
- * tổng điểm của mọi giải trong tháng đó.
- *
- * Luồng chính:
- *  1. Đọc danh sách tháng (và ID giải của từng tháng) từ gist, dựng dòng giữ chỗ cho mỗi tháng.
- *  2. Mỗi tháng tải dữ liệu các giải, cộng điểm theo kỳ thủ rồi thay đúng dòng giữ chỗ của tháng đó.
- *  3. Dữ liệu chi tiết (giải của tháng, thành tích của kỳ thủ) giữ trong bộ nhớ và chỉ tra khi người
- *     dùng bấm; không nhét JSON vào thuộc tính data-* của DOM.
- *
- * Phụ thuộc: tournament-table.js (nạp trước): tiện ích dữ liệu + lọc/sắp xếp bảng.
- */
+/* Monthly tournament aggregation for CTTQ. */
 (() => {
 'use strict';
 
@@ -57,9 +46,6 @@ const SKELETON_ROW_HTML = `
         </div>
     </td>`.repeat(TOP_PLAYERS);
 
-/* ============================ Tháng ============================ */
-
-/** "MM-YYYY" -> timestamp đầu tháng (giờ trình duyệt); 0 nếu không hợp lệ. */
 function monthStartTimestamp(monthId) {
     const parts = String(monthId).split('-');
     if (parts.length !== 2) return 0;
@@ -67,7 +53,6 @@ function monthStartTimestamp(monthId) {
     return Number.isFinite(month) && Number.isFinite(year) ? new Date(year, month - 1, 1).getTime() : 0;
 }
 
-/** Định dạng gist: dòng "*MM-YYYY" mở đầu một tháng, các dòng sau là ID giải của tháng đó. */
 function parseUnifiedFormat(text) {
     const months = [];
     const tournamentIdsByMonth = new Map();
@@ -88,8 +73,6 @@ function parseUnifiedFormat(text) {
     }
     return { months, tournamentIdsByMonth };
 }
-
-/* ============================ Dữ liệu ============================ */
 
 function readTournamentMeta(data) {
     const settings = data.settings || {};
@@ -117,7 +100,6 @@ function readTournamentMeta(data) {
     };
 }
 
-/** Gộp danh sách kỳ thủ của giải với bảng điểm vòng cuối (lấy điểm cao hơn khi trùng). */
 function buildPlayerList(listedPlayers, pointsMap) {
     const originalNames = new Map();
     for (const player of listedPlayers) {
@@ -154,11 +136,7 @@ async function loadTournament(id) {
     return { id, data, meta, players: buildPlayerList(data.players || [], pointsMap) };
 }
 
-/**
- * Tổng hợp một tháng. Kết quả (đã lưu cache) gồm:
- *  - tournaments: các giải của tháng (thông tin hiển thị, lưu một lần cho mỗi giải)
- *  - players: kỳ thủ + tổng điểm + breakdown [{ tourId, points }] (tra thông tin giải qua tourId)
- */
+/* Cached month data separates tournament details from player totals. */
 async function getMonthlyAggregation(monthId, eventType, tournamentIdsByMonth) {
     const cacheKey = `${AGGREGATE_CACHE_VERSION}_${eventType}_${monthId}`;
     const cached = cache.get(cacheKey);
@@ -173,7 +151,6 @@ async function getMonthlyAggregation(monthId, eventType, tournamentIdsByMonth) {
     }
     if (!tournamentIds.length) return { players: [], tournaments: [], status: 'finished' };
 
-    // Mỗi giải tải metadata rồi điểm vòng cuối ngay, không chờ các giải khác.
     const loaded = await Promise.all(tournamentIds.map(loadTournament));
 
     const playersByKey = new Map();
@@ -220,11 +197,7 @@ async function getMonthlyAggregation(monthId, eventType, tournamentIdsByMonth) {
     return result;
 }
 
-/* ============================ Dữ liệu hiển thị (tra khi bấm) ============================ */
-
-// monthId -> { tournaments, tournamentsById, players: Map(username lowercase -> record) }
 const monthStore = new Map();
-// username lowercase -> { finishes: Map(monthId -> thành tích tháng đó) }
 const top6History = new Map();
 
 function storeMonth(monthId, aggregation) {
@@ -253,8 +226,6 @@ function recordTop6Finish(monthId, player, rank, totalMonthTours, finishedCount,
         monthStatus: monthStatus || 'finished'
     });
 }
-
-/* ============================ Dựng giao diện ============================ */
 
 function variantInfo(variant) {
     const config = VARIANTS[variant.toLowerCase()];
@@ -353,8 +324,6 @@ function createSkeletonRows(months) {
     });
     return { rows, fragment };
 }
-
-/* ============================ Modal ============================ */
 
 function renderBreakdownRow(item, tour) {
     const variant = VARIANTS[tour.variant?.toLowerCase()] || {};
@@ -497,13 +466,10 @@ function showCustomVariantModal(setup) {
     modal.show('Thế cờ ban đầu', `<div class="calendar-wrapper" style="padding: 20px; color: var(--neutral-100); word-break: break-all;">${escapeHTML(setup)}</div>`);
 }
 
-/* ============================ Trang ============================ */
-
 const searchTable = () => window.searchTable?.();
 
 function bindInteractions(tbody) {
     modal.bind();
-    // Link "thế cờ tuỳ chỉnh" nằm trong nội dung modal chi tiết tháng.
     document.getElementById('scoreModal')?.addEventListener('click', event => {
         const link = event.target.closest('.custom-variant-link');
         if (!link) return;

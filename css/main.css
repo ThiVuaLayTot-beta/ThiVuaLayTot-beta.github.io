@@ -1,4 +1,4 @@
-/* GLOBAL STYLES & RESET */
+
 
 * {
   margin: 0;
@@ -143,8 +143,6 @@ body::after {
   }
 }
 
-/* TYPOGRAPHY */
-
 .page-title {
   text-align: center;
   margin-bottom: var(--space-lg);
@@ -221,8 +219,6 @@ hr {
   margin-bottom: 0px;
 }
 
-/* CONTAINER & LAYOUT */
-
 .container {
   padding: var(--space-6xl) var(--space-5xl);
   margin: 0 auto;
@@ -246,7 +242,6 @@ hr {
   }
 }
 
-/* Site navigation */
 .page-header {
   position: fixed;
   inset: 0 0 auto;
@@ -773,8 +768,6 @@ html {
   }
 }
 
-/* BUTTONS */
-
 .btn {
   position: relative;
   overflow: hidden;
@@ -845,11 +838,6 @@ html {
   color: var(--color-text-primary);
 }
 
-/* LINKS & TEXT UTILITIES */
-
-/* SOCIAL BUTTONS */
-
-/* Icon-only social links mirror the 44px icon wells on /social. */
 .social_btn {
   display: flex;
   justify-content: var(--social-align, center);
@@ -907,8 +895,6 @@ html {
 .social-icon--tiktok .bx { color: #00f2fe; }
 .social-icon--x .bx { color: #e2e8f0; }
 
-/* BACK TO TOP BUTTON */
-
 #back-to-top {
   position: fixed;
   bottom: var(--space-xl);
@@ -940,8 +926,6 @@ html {
   box-shadow: var(--shadow-glow-strong);
   border-color: rgba(53, 201, 252, 0.8);
 }
-
-/* Style for footer */
 
 footer {
   background: linear-gradient(
@@ -1001,7 +985,6 @@ footer {
   font-weight: 500;
 }
 
-
 .footer_content .link_boxes {
   width: 100%;
   display: flex;
@@ -1053,7 +1036,6 @@ footer {
   color: #38bdf8;
 }
 
-/* Hiện viền khi điều hướng bằng bàn phím */
 .footer a:focus-visible {
   outline: 2px solid #38bdf8;
   outline-offset: 3px;
@@ -1117,7 +1099,6 @@ footer .bottom-details .bottom_text {
   }
 }
 
-/* page Navigation */
 .nav-tabs {
   display: flex;
   justify-content: center;
@@ -1178,7 +1159,6 @@ footer .bottom-details .bottom_text {
   }
 }
 
-/* Ribbon */
 .ribbon {
   position: absolute;
   top: 0;
@@ -1206,8 +1186,6 @@ footer .bottom-details .bottom_text {
   top: 20px;
   transform: rotate(45deg);
 }
-
-/* RESPONSIVE */
 
 @media (max-width: 1024px) {
   h1 {
@@ -1252,8 +1230,6 @@ footer .bottom-details .bottom_text {
   }
 }
 
-/* GLOBAL SELECTION HIGHLIGHTS & MODERN SCROLLBAR OVERRIDES */
-
 ::selection {
   background: rgba(56, 189, 248, 0.3);
   color: #ffffff;
@@ -1264,7 +1240,6 @@ footer .bottom-details .bottom_text {
   color: #ffffff;
 }
 
-/* CUSTOM SCROLLBAR */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -1285,7 +1260,6 @@ footer .bottom-details .bottom_text {
   background: rgba(56, 189, 248, 0.6);
 }
 
-/* PAGE LOADING PROGRESS BAR (document + fetch response bodies; not scroll position) */
 .page-progress {
   position: fixed;
   top: 0;
@@ -1319,7 +1293,6 @@ footer .bottom-details .bottom_text {
   }
 }
 
-/* IMPROVED BACK TO TOP BUTTON */
 #back-to-top {
   display: flex !important;
   opacity: 0;
@@ -1334,7 +1307,6 @@ footer .bottom-details .bottom_text {
   transform: translateY(0);
 }
 
-/* BREADCRUMB */
 .breadcrumb {
   display: flex;
   flex-wrap: wrap;
@@ -1374,7 +1346,6 @@ footer .bottom-details .bottom_text {
   margin-right: 4px;
 }
 
-/* SEARCH MODAL */
 .nav-search-btn{display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;margin-left:8px;padding:0;border:1px solid rgba(125,211,252,.2);border-radius:50%;background:rgba(56,189,248,.06);color:#bae6fd;font-size:1.15rem;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
 
 @media(max-width:1024px){
@@ -1502,7 +1473,6 @@ footer .bottom-details .bottom_text {
     color: var(--color-text-secondary);
 }
 
-/* Mobile & Tablet UI/UX Overhaul for Navbar & Global Layout */
 html,
 body {
   overflow-x: clip;
@@ -1593,7 +1563,6 @@ body {
                                                                                                                                                                                                                                                   }
                                                                                                                                                                                                                                                   
 
-/* Accessible global search dialog */
 .search-modal-field{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
 .search-modal-field small{color:#64748b;font-size:.68rem}
 .search-modal-dialog{margin:0 14px}
@@ -1603,8 +1572,6 @@ body {
 @media(max-width:600px){.search-modal-overlay{padding-top:8vh}.search-modal-header{gap:8px;padding:12px}.search-modal-header .search-icon{margin-right:4px}.search-modal-dialog{width:calc(100vw - 24px);margin:0 12px}}
 @media(prefers-reduced-motion:reduce){.search-modal-dialog,.search-modal-overlay,.nav-search-btn,.dropdown-menu,#back-to-top{transition:none!important;scroll-behavior:auto!important}}
 
-
-/* Footer layout safeguards: keep the club banner inside its grid track. */
 .footer_main .footer_content > *,
 .footer_content .link_boxes,
 .footer_content .link_boxes .box {
@@ -1676,7 +1643,6 @@ body {
   }
 }
 
-/* Subpage Animations, Spotlight & Micro-Interactions */
 @keyframes subpageFadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes subpageGlowPulse { 0%, 100% { opacity: 0.45; transform: translateX(-50%) scale(1); } 50% { opacity: 0.75; transform: translateX(-50%) scale(1.06); } }
 .page-title { position: relative; }
@@ -1713,7 +1679,6 @@ button:disabled, input:disabled, select:disabled, textarea:disabled, .btn:disabl
   color: var(--color-text-secondary, #CBD5E1);
 }
 
-/* Unified subpage card and control tokens. */
 .category-card, .list-item-people, .social-card, .contact-card, .tournament-card, .post-card, .schedule-updated {
   border-radius: var(--radius-card, 18px);
 }
@@ -1728,14 +1693,12 @@ button:disabled, input:disabled, select:disabled, textarea:disabled, .btn:disabl
   border-color: var(--border-ice-hover, rgba(56, 189, 248, 0.42));
 }
 
-/* Consistent, high-contrast keyboard focus across shared controls. */
 :where(a, button, input, select, textarea, summary, [role="button"], [tabindex]):focus-visible {
   outline: 3px solid var(--accent-ice);
   outline-offset: 3px;
   box-shadow: 0 0 0 4px rgba(56, 189, 248, .18);
 }
 
-/* The mobile search control keeps a full 44px hit target after legacy overrides. */
 @media (max-width: 1024px) {
   .nav-wrapper > .nav-search-btn {
     flex-basis: 44px;

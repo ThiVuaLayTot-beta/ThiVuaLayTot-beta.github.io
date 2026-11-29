@@ -66,7 +66,6 @@
     }
 }
 
-/* Reading and navigation utilities */
 .post-reading-meta{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 16px;margin:12px 0 18px;color:var(--color-text-muted);font-size:.82rem}
 .post-copy-link,.copy-code-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 11px;border:1px solid rgba(125,211,252,.28);border-radius:8px;background:rgba(15,23,42,.8);color:#bae6fd;font:inherit;cursor:pointer;transition:background 160ms ease,border-color 160ms ease}
 .post-copy-link:hover,.copy-code-btn:hover,.post-copy-link.is-copied,.copy-code-btn.is-copied{border-color:rgba(56,189,248,.7);background:rgba(56,189,248,.12)}
@@ -79,12 +78,9 @@
 .post-contents pre>.copy-code-btn{position:absolute;top:7px;right:8px;min-height:28px;font-size:.75rem}
 .copy-code-btn--inline{margin:6px 0 12px;min-height:28px;font-size:.78rem}
 
-/* Keep linked headings visible below the fixed site navbar. */
 .post-contents h2,
 .post-contents h3 { scroll-margin-top: 92px; }
 
-
-/* Ice Blue & Slate article components — shared across desktop and mobile. */
 .reading-time,
 .badge,
 .post-tag {
