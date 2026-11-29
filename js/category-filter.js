@@ -1,8 +1,4 @@
-/**
- * Lọc bài viết ngay trên trang danh mục sự kiện (_layouts/category.html):
- * ô #post-filter-input ẩn/hiện các thẻ .category-card theo tiêu đề, mô tả và nhãn,
- * không phân biệt hoa thường và dấu tiếng Việt.
- */
+/* Client-side filtering for category cards. */
 (() => {
     "use strict";
 
@@ -34,7 +30,7 @@
         return visible ? `Hiển thị ${visible}/${total} bài viết phù hợp.` : "Không tìm thấy bài viết phù hợp.";
     }
 
-    /** Thông báo "không có kết quả", đặt ngay sau danh sách thẻ cuối cùng. */
+    
     function ensureEmptyMessage(lastCard) {
         let empty = document.getElementById("category-empty-msg");
         if (empty) return empty;
@@ -55,7 +51,6 @@
         if (!input) return;
 
         const status = document.getElementById("category-filter-status");
-        // Văn bản tìm kiếm của mỗi thẻ được chuẩn hoá một lần.
         const cards = Array.from(document.querySelectorAll(".category-card"), (element) => ({
             element,
             text: normalize(

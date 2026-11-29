@@ -1,12 +1,4 @@
-/**
- * Hiệu ứng trang chủ (index.html): đếm số ở các thẻ thống kê và hiện dần các
- * khối nội dung khi cuộn tới. Dùng IntersectionObserver và requestAnimationFrame
- * thay cho thư viện WOW.js; tắt hẳn khi người dùng chọn giảm chuyển động.
- *
- * Dự phòng ảnh lỗi (data-fallback-src) do main.js xử lý ở mọi trang.
- * Số liệu thống kê được đồng bộ từ API ngay tại đây (trước khi đếm số) và ghi vào
- * data-final-value để bộ đếm luôn kết thúc ở giá trị mới nhất.
- */
+/* Homepage statistics and scroll-reveal effects. */
 (() => {
   "use strict";
 
@@ -34,16 +26,13 @@
   const runningCounters = new Map();
   let revealObserver = null;
 
-  /* ---------- Đồng bộ số liệu thống kê ---------- */
+  
 
   const STATS_CACHE_KEY = "tvlt_homepage_stats_cache_v1";
   const STATS_CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
   const CHESSCOM_CLUB_API = "https://api.chess.com/pub/club/thi-vua-lay-tot-tungjohn-playing-chess";
 
-  /**
-   * Nguồn, theo thứ tự ưu tiên: cache còn mới -> Apps Script (data-stats-api) -> Chess.com
-   * (chỉ số thành viên). Không có nguồn nào thì giữ số dựng sẵn lúc build.
-   */
+  /* Stats priority: fresh cache, Apps Script, Chess.com, then build-time values. */
   async function syncHomepageStats() {
     const card = document.querySelector(".bento-card--stats");
     const youtubeElement = document.getElementById("stat-youtube-subs");
@@ -67,7 +56,7 @@
       setStat(eventsElement, stats.prizeEvents);
     };
     const saveCache = (value) => {
-      try { localStorage.setItem(STATS_CACHE_KEY, JSON.stringify(value)); } catch (error) { /* storage không khả dụng */ }
+      try { localStorage.setItem(STATS_CACHE_KEY, JSON.stringify(value)); } catch (error) {  }
     };
 
     try {
@@ -82,7 +71,7 @@
           return;
         }
       }
-    } catch (error) { /* bỏ qua cache hỏng */ }
+    } catch (error) {  }
 
     if (statsApiUrl) {
       try {
@@ -102,7 +91,7 @@
             return;
           }
         }
-      } catch (error) { /* chuyển sang Chess.com */ }
+      } catch (error) {  }
     }
 
     if (!membersElement) return;
@@ -115,12 +104,12 @@
         setStat(membersElement, formatted);
         saveCache({ chesscomMembers: formatted, source: "chesscom-api", updatedAt: Date.now() });
       }
-    } catch (error) { /* giữ số dựng sẵn */ }
+    } catch (error) {  }
   }
 
-  /* ---------- Đếm số ---------- */
+  
 
-  /** "174K+" -> { target: 174, suffix: "K+" }; "1.250+" -> số có dấu phân cách nhóm. */
+  
   function parseCounter(rawText) {
     const original = String(rawText).trim();
     const match = original.match(/^(\d[\d.,]*)(.*)$/);
@@ -132,7 +121,7 @@
     return { target, suffix: match[2], grouped: /[.,]/.test(match[1]), original };
   }
 
-  /** Giá trị cuối: ưu tiên số mới do main.js đồng bộ từ API, nếu có. */
+  
   const getFinalText = (element, counter) => element.dataset.finalValue || counter.finalText;
 
   function stopCounter(element, counter) {
@@ -181,7 +170,7 @@
     }, delay);
   }
 
-  /* ---------- Hiện dần khi cuộn tới ---------- */
+  
 
   function initializeReveal() {
     if (!("IntersectionObserver" in window)) return;
@@ -192,7 +181,6 @@
     );
     if (!targets.length) return;
 
-    // Độ trễ so le theo thứ tự của khối trong nhóm anh em cùng loại.
     const peersByParent = new Map();
     targets.forEach((element) => {
       const parent = element.parentElement;
@@ -222,9 +210,9 @@
     targets.forEach((element) => revealObserver.observe(element));
   }
 
-  /* ---------- Giảm chuyển động ---------- */
+  
 
-  /** Người dùng bật "giảm chuyển động" giữa chừng: đưa mọi thứ về trạng thái cuối. */
+  
   function completeMotion() {
     Array.from(runningCounters).forEach(([element, counter]) => settleCounter(element, counter));
 

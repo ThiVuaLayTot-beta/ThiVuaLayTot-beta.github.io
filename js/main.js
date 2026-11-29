@@ -1,10 +1,4 @@
-/**
- * Page loading progress.
- *
- * Tracks document readiness and fetch response bodies. It intentionally does not
- * follow scroll position. The public API also lets other scripts track async work:
- * TVLTProgress.begin() -> id, TVLTProgress.end(id), TVLTProgress.track(promise).
- */
+/* Shared navigation, search, scroll and page-progress behavior. */
 (function () {
     "use strict";
 
@@ -28,7 +22,6 @@
     let finishTimer = null;
     let container = null;
     let bar = null;
-    // Giá trị đã vẽ gần nhất, để tick 120ms không ghi lại DOM khi chưa có gì đổi.
     let renderedPercent = -1;
     let renderedVisible = null;
 
@@ -184,7 +177,6 @@
             reader = clone.body.getReader();
         } catch (error) {
             // If cloning is unsupported or the body is already locked, at least
-            // account for the request until response headers have arrived.
             end(id);
             return;
         }
@@ -198,13 +190,12 @@
             } catch (error) {
                 // Aborts and stream failures still settle the loading task.
             } finally {
-                try { reader.releaseLock(); } catch (error) { /* already released */ }
+                try { reader.releaseLock(); } catch (error) {  }
                 end(id);
             }
         })();
     }
 
-    // --- Fetch requests: wait for response bytes, not only response headers. ---
     const nativeFetch = window.fetch;
     if (typeof nativeFetch === "function") {
         window.fetch = function () {
@@ -227,7 +218,6 @@
         };
     }
 
-    // --- Document readiness: use real browser milestones. ---
     if (document.readyState !== "complete") {
         const pageTask = begin(0.25);
         const stages = { loading: 0.25, interactive: 0.65 };
@@ -253,28 +243,14 @@
         track: track
     };
 })();
-/**
- * Phần còn lại của main.js: các tính năng dùng chung cho mọi trang.
- *
- *  1. Tiện ích (chuẩn hoá tiếng Việt, ảnh dự phòng, hiện dần khi cuộn tới)
- *  2. Điều hướng (menu mobile, dropdown, đánh dấu trang hiện tại)
- *  3. Cuộn trang (nút lên đầu, timeline)
- *  4. Tìm kiếm toàn site (Ctrl+K)
- *  5. Hiệu ứng thẻ (ánh sáng theo con trỏ, hiện dần)
- *
- * Tiện ích đọc bài do post.js xử lý (chỉ layout post); số liệu thống kê trang chủ do home.js xử lý. Toàn bộ nằm trong IIFE; chỉ
- * window.removeVietnameseTones được công khai (schedule.js, category-filter.js dùng).
- */
+
 (() => {
 "use strict";
-
-/* ============================ 1. Tiện ích ============================ */
 
 const byId = (id) => document.getElementById(id);
 const mobileNavQuery = window.matchMedia("(max-width: 1024px)");
 const isMobileNav = () => mobileNavQuery.matches;
 
-/** Chuẩn hoá văn bản tiếng Việt (bỏ dấu, thường hoá) dùng chung cho cả site. */
 function removeVietnameseTones(value) {
     return String(value ?? "")
         .normalize("NFD")
@@ -285,10 +261,7 @@ function removeVietnameseTones(value) {
 }
 window.removeVietnameseTones = removeVietnameseTones;
 
-/**
- * Ảnh lỗi -> data-fallback-src (mỗi ảnh thử một lần). Sự kiện "error" của ảnh không
- * nổi bọt nên phải nghe ở pha capture; gắn ngay để bắt cả ảnh lỗi trước khi DOM xong.
- */
+/* Image error events do not bubble, so this handler uses capture. */
 document.addEventListener("error", (event) => {
     const image = event.target;
     if (!(image instanceof HTMLImageElement) || !image.dataset.fallbackSrc ||
@@ -302,7 +275,6 @@ function onReady(callback) {
     else callback();
 }
 
-/** Thêm class `is-visible` khi phần tử vào khung nhìn (một IntersectionObserver cho mỗi ngưỡng). */
 const visibilityObservers = new Map();
 function revealWhenVisible(elements, threshold) {
     if (!elements.length) return;
@@ -324,8 +296,6 @@ function revealWhenVisible(elements, threshold) {
     }
     elements.forEach((element) => observer.observe(element));
 }
-
-/* ============================ 2. Điều hướng ============================ */
 
 const DROPDOWN_POINTER_CLOSE_DELAY_MS = 160;
 const DROPDOWN_FOCUS_CLOSE_DELAY_MS = 100;
@@ -379,7 +349,6 @@ function initializeNavigation() {
         setMobileNavOpen(!mobileNav.classList.contains("active"));
     });
 
-    // Đóng dropdown sau một khoảng trễ nếu con trỏ/focus đã rời khỏi nó.
     function scheduleDropdownClose(dropdown, delay) {
         cancelDropdownClose();
         closeTimer = window.setTimeout(() => {
@@ -470,7 +439,6 @@ function normalizePath(path) {
     return path.replace(/\/+$/, "") || "/";
 }
 
-/** Đánh dấu liên kết điều hướng khớp trang hiện tại (đường dẫn dài nhất; ưu tiên khớp #hash). */
 function markCurrentRoute(mobileNav, dropdowns) {
     if (!mobileNav) return;
 
@@ -509,8 +477,6 @@ function markCurrentRoute(mobileNav, dropdowns) {
     activeLink.setAttribute("aria-current", "page");
     activeLink.closest(".section.dropdown")?.classList.add("has-current");
 }
-
-/* ============================ 3. Cuộn trang ============================ */
 
 const BACK_TO_TOP_THRESHOLD_PX = 100;
 const TIMELINE_ANCHOR_RATIO = 0.7;
@@ -564,8 +530,6 @@ function initializeScrollEffects() {
     revealWhenVisible(Array.from(document.querySelectorAll("[data-timeline-item]")), TIMELINE_ITEM_VISIBLE_THRESHOLD);
 }
 
-/* ============================ 4. Tìm kiếm toàn site ============================ */
-
 const SEARCH_MAX_RESULTS = 15;
 const SEARCH_DEBOUNCE_MS = 140;
 const SEARCH_SUMMARY_MAX_CHARS = 140;
@@ -586,7 +550,6 @@ const SEARCH_MODAL_HTML = `
             </section>
         </div>`;
 
-/** Điểm khớp của một mục chỉ mục với truy vấn đã chuẩn hoá; 0 nghĩa là không khớp. */
 function scoreSearchItem(normalizedFields, query, terms) {
     const hasAll = (text) => terms.every((term) => text.includes(term));
     let score = 0;
@@ -600,7 +563,6 @@ function scoreSearchItem(normalizedFields, query, terms) {
 
 const compareSearchMatches = (a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title, "vi");
 
-/** Chèn `candidate` vào danh sách top đã sắp xếp (tìm nhị phân), giữ tối đa `limit` mục. */
 function insertTopMatch(matches, candidate, limit) {
     let low = 0;
     let high = matches.length;
@@ -795,7 +757,6 @@ function initializeGlobalSearch({ mobileNav, closeMobileNav }) {
         else links[next]?.focus();
     });
 
-    // Giữ Tab trong hộp thoại.
     modal.addEventListener("keydown", (event) => {
         if (event.key !== "Tab") return;
         const focusable = Array.from(
@@ -813,7 +774,6 @@ function initializeGlobalSearch({ mobileNav, closeMobileNav }) {
         }
     });
 
-    // Ctrl/Cmd+K bật/tắt tìm kiếm (trừ khi đang gõ ở ô nhập khác); Esc đóng.
     // `event.key` có thể undefined với sự kiện do autofill của trình duyệt tạo ra.
     document.addEventListener("keydown", (event) => {
         const target = event.target;
@@ -833,24 +793,16 @@ function initializeGlobalSearch({ mobileNav, closeMobileNav }) {
     });
 }
 
-/* ============================ 5. Hiệu ứng thẻ ============================ */
-
-// Thẻ có ánh sáng theo con trỏ (trang chủ + các trang con).
 const POINTER_CARD_SELECTOR = [
     ".event-card", ".post-card", ".partner-item",
     ".list-item-people", ".category-card", ".social-card", ".social-card-group", ".social-link-item",
     ".contact-card", ".contact-method", ".contact-donation", ".video-card", ".card-list .card",
     ".about-card", ".tournament-card", ".event-winner-card"
 ].join(", ");
-// Thẻ trang con tự hiện dần (class is-visible) khi cuộn tới.
 const SUBPAGE_REVEAL_SELECTOR = ".list-item-people, .category-card, .social-card, .social-card-group, .social-link-item, .contact-card, .contact-method, .contact-donation, .video-card, .card-list .card, .about-card, .tournament-card, .event-winner-card";
 const REVEAL_VISIBLE_THRESHOLD = 0.1;
 
-/**
- * Một listener pointermove cho cả trang (thay vì mỗi thẻ một listener); mọi thẻ
- * lồng nhau chứa con trỏ đều được cập nhật, và vị trí được gộp thành một lần
- * đọc + một lần ghi layout mỗi khung hình.
- */
+/* One pointer listener updates all hovered cards in a single animation frame. */
 function initializePointerGlow() {
     let frameId = 0;
     let pending = null;
@@ -891,8 +843,6 @@ function initializeCardEffects() {
     if (reduceMotion) revealTargets.forEach((element) => element.classList.add("is-visible"));
     else revealWhenVisible(Array.from(revealTargets), REVEAL_VISIBLE_THRESHOLD);
 }
-
-/* ============================ Khởi tạo ============================ */
 
 onReady(() => {
     const navigation = initializeNavigation();

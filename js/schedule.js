@@ -1,27 +1,6 @@
-/**
- * Lịch sự kiện TVLT (/schedule): dạng lịch tháng và dạng timeline.
- *
- * Bố cục file:
- *  1. Hằng số & dữ liệu tĩnh
- *  2. State & DOM
- *  3. Tiện ích (escape, URL, văn bản)
- *  4. Thời gian (múi giờ Việt Nam)
- *  5. Mô hình sự kiện (chuẩn hoá, trạng thái)
- *  6. Bộ lọc & URL
- *  7. Lịch tháng, tooltip
- *  8. Modal chi tiết
- *  9. Menu chọn tháng/năm
- * 10. Timeline
- * 11. Tải dữ liệu & cache
- * 12. Khởi tạo
- *
- * Đặt trong IIFE để không làm bẩn global scope; main.js cung cấp
- * window.removeVietnameseTones.
- */
+/* Monthly calendar, timeline, filters and data loading for /schedule. */
 (() => {
 'use strict';
-
-/* ============================ 1. Hằng số ============================ */
 
 const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -49,7 +28,6 @@ const STATUS = Object.freeze({
     ENDED: 'Đã kết thúc'
 });
 
-// Chuỗi trạng thái (API) -> trạng thái chuẩn. Khoá đã lowercase, "_" và "-" đổi thành khoảng trắng.
 const STATUS_ALIASES = new Map([
     ['đã kết thúc', STATUS.ENDED], ['ended', STATUS.ENDED], ['finished', STATUS.ENDED], ['completed', STATUS.ENDED],
     ['sắp diễn ra', STATUS.UPCOMING], ['upcoming', STATUS.UPCOMING], ['scheduled', STATUS.UPCOMING],
@@ -141,13 +119,10 @@ const INFO_MAP = {
     "multi-club-arena": "https://support.chess.com/articles/8724653-how-can-i-create-a-multi-club-arena"
 };
 
-// Chuẩn hoá: icon của từng luật chỉ cần dựng HTML một lần.
 const ICON_RULES_COMPILED = ICON_RULES.map(({ keys, url }) => ({
     keys,
     html: `<img src="https://chess.com/bundles/web/images/${url}" width="17" height="17" alt="" style="vertical-align:middle;margin-left:4px;">`
 }));
-
-/* ============================ 2. State & DOM ============================ */
 
 const DOM = {};
 const STATE = {
@@ -164,10 +139,8 @@ const STATE = {
     refreshPromise: null
 };
 
-// Hộp kiểm thể loại (trừ "Chỉ có thưởng"); dựng lại khi có thể loại mới từ API.
 let typeCheckboxes = [];
 let searchTimer = 0;
-// Phần tử DOM -> sự kiện; dùng cho event delegation (không gắn listener cho từng icon/card).
 const eventByElement = new WeakMap();
 
 function cacheDOMElements() {
@@ -220,8 +193,6 @@ function cacheDOMElements() {
     DOM.categoryLabel = DOM.categoryButton?.querySelector('[data-filter-label], .tour-dropdown-btn-content span') || null;
 }
 
-/* ============================ 3. Tiện ích ============================ */
-
 const HTML_ESCAPES = Object.freeze({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' });
 
 function escapeHTML(value) {
@@ -250,7 +221,6 @@ function normalizeSearchText(value) {
         .trim();
 }
 
-/** Chỉ chấp nhận http(s); trả về href tuyệt đối hoặc `fallback`. */
 function safeUrl(value, fallback = '') {
     const raw = String(value ?? '').trim();
     if (!raw) return fallback;
@@ -277,7 +247,6 @@ function setSafeImageSource(image, source, fallback) {
 
 const MARKDOWN_LINK = /\[([^\]]+)\]\(([^)]+)\)/g;
 
-/** Escape văn bản và đổi [nhãn](url) thành thẻ <a> an toàn. Có memo theo chuỗi. */
 const renderMarkdownLinks = (() => {
     const cache = new Map();
     return input => {
@@ -300,7 +269,6 @@ const renderMarkdownLinks = (() => {
     };
 })();
 
-/** Gắn link giải thích cho thuật ngữ cờ vua, bỏ qua phần đã nằm trong thẻ <a>. Có memo. */
 const linkifyChessTerms = (() => {
     const cache = new Map();
     return html => {
@@ -344,11 +312,8 @@ function getOrganizerHTML(rawOrganizer, organizerLinks) {
     return ORGANIZER_MAP[rawOrganizer] || renderMarkdownLinks(rawOrganizer) || 'Quản trị viên';
 }
 
-/* ============================ 4. Thời gian ============================ */
-
 const TIMEZONE_SUFFIX = /(?:Z|[+-]\d{2}:?\d{2})$/i;
 
-/** Chuỗi ngày (không có múi giờ => giờ Việt Nam) -> timestamp, hoặc null nếu không hợp lệ. */
 function parseEventTimestamp(value) {
     if (typeof value !== 'string' || !value.trim()) return null;
     let text = value.trim();
@@ -362,7 +327,6 @@ function parseEventTimestamp(value) {
     return Number.isNaN(timestamp) ? null : timestamp;
 }
 
-/** Các thành phần ngày/giờ theo giờ Việt Nam, bất kể múi giờ của trình duyệt. */
 function getVietnamParts(timestamp) {
     const date = new Date(timestamp + CONFIG.VIETNAM_OFFSET_MS);
     return {
@@ -393,7 +357,6 @@ function hasEventTime(value) {
     return typeof raw === 'string' && /(?:T|\s)\d{1,2}:\d{2}/i.test(raw.trim());
 }
 
-/** Đưa các định dạng ngày từ API/Notion (m/d/yyyy [h:mm[:ss]], timestamp, object) về chuỗi ISO. */
 function normalizeEventDate(value) {
     value = eventValueToRaw(value);
     if (typeof value === 'number') {
@@ -438,7 +401,6 @@ function formatTimelineDate(tournament) {
     return tournament.hasStartTime ? `${date} lúc ${formatClock(parts)}` : date;
 }
 
-/** Đoạn "đến ..." ngắn gọn; chỉ có khi dữ liệu thật sự có thời điểm kết thúc. */
 function formatEventEndLabel(tournament) {
     if (tournament._explicitEndTimestamp === null) return '';
 
@@ -457,8 +419,6 @@ function formatEventEndLabel(tournament) {
     return `đến ${timed ? `${timeText} ` : ''}${dateText}`;
 }
 
-/* ============================ 5. Mô hình sự kiện ============================ */
-
 function getPrizeCategory(prize) {
     if (typeof prize === 'boolean') return prize ? 'Có thưởng' : 'Giao lưu';
     if (typeof prize === 'number') return prize > 0 ? 'Có thưởng' : 'Giao lưu';
@@ -475,11 +435,6 @@ function getExplicitStatus(status) {
     return STATUS_ALIASES.get(key) || '';
 }
 
-/**
- * Chuẩn hoá một bản ghi API và tính sẵn mọi thứ cần cho lọc/hiển thị
- * (timestamp, thành phần ngày, tên không dấu, hạng mục thưởng...), để các
- * lần render sau chỉ còn so sánh số. Trả về null nếu không có ngày bắt đầu hợp lệ.
- */
 function normalizeTournament(record) {
     if (!record || typeof record !== 'object') return null;
 
@@ -529,13 +484,7 @@ function normalizeTournament(record) {
     };
 }
 
-/**
- * Trạng thái tại thời điểm `now`:
- * - "Đã kết thúc"/"Dự kiến" khai báo rõ là quyết định cuối cùng;
- * - ngày bắt đầu ở tương lai thắng nhãn "đang diễn ra" đã cũ của API;
- * - thời lượng mặc định 2 giờ chỉ để hiển thị, không được tự kết thúc một giải
- *   đã được đánh dấu "đang diễn ra" mà không có giờ kết thúc.
- */
+/* Explicit end states take priority; fallback duration never ends a live event. */
 function getEventStatus(tournament, now = Date.now()) {
     const explicit = tournament._explicitStatus;
     if (explicit === STATUS.ENDED || explicit === STATUS.TENTATIVE) return explicit;
@@ -550,8 +499,6 @@ function getEventBadgesHTML(tournament) {
 }
 
 const byStartTime = (a, b) => a._startTimestamp - b._startTimestamp;
-
-/* ============================ 6. Bộ lọc & URL ============================ */
 
 const isInternalCheckbox = checkbox => Boolean(checkbox.closest('[data-internal-filter]'));
 const getVisibleTypeCheckboxes = () => typeCheckboxes.filter(checkbox => !isInternalCheckbox(checkbox));
@@ -611,7 +558,6 @@ function loadFiltersFromURL() {
     if (params.has('type')) {
         const selected = new Set(params.get('type').toLowerCase().split(/[\s+]+/));
         typeCheckboxes.forEach(checkbox => {
-            // Thể loại nội bộ bị ẩn khỏi UI nên luôn được bật.
             checkbox.checked = isInternalCheckbox(checkbox) || selected.has(checkbox.value.toLowerCase());
         });
     }
@@ -687,7 +633,6 @@ function setStatusFilter(status) {
     applyFilters();
 }
 
-/** Thêm hộp kiểm cho thể loại mới xuất hiện trong dữ liệu mà HTML chưa có. */
 function ensureEventTypeFilters(events) {
     const group = DOM.scheduleTypeGroup;
     if (!group) return;
@@ -742,9 +687,6 @@ function closeTourDropdowns() {
     DOM.categoryButton?.setAttribute('aria-expanded', 'false');
 }
 
-/* ============================ 7. Lịch tháng & tooltip ============================ */
-
-/** Lưới 6 tuần (42 ô), tuần bắt đầu từ thứ Hai. */
 function getCalendarDays(year, month) {
     const leadingDays = (new Date(year, month, 1).getDay() + 6) % 7;
     return Array.from({ length: 42 }, (_, index) => {
@@ -753,7 +695,6 @@ function getCalendarDays(year, month) {
     });
 }
 
-/** Gom sự kiện theo ngày (giờ Việt Nam) trong một lượt duyệt: O(sự kiện) thay vì O(ô × sự kiện). */
 function groupEventsByDay(events) {
     const byDay = new Map();
     events.forEach(tournament => {
@@ -880,7 +821,6 @@ function renderCalendar(eventsByDay) {
     DOM.calendarBody.replaceChildren(rows);
 }
 
-/** Một bộ listener uỷ quyền trên <tbody> thay cho 4-5 listener trên mỗi icon. */
 function bindCalendarEvents() {
     const body = DOM.calendarBody;
     if (!body) return;
@@ -910,8 +850,6 @@ function bindCalendarEvents() {
     });
 }
 
-/* ============================ 8. Modal chi tiết ============================ */
-
 function getDefaultResultUrl(type) {
     return CONFIG.INTERNAL_EVENT_TYPES.has(type)
         ? `/events/tournaments/${type}`
@@ -922,7 +860,6 @@ function getModalURLs(tournament) {
     const type = tournament.eventType;
     const internal = CONFIG.INTERNAL_EVENT_TYPES.has(type);
     return {
-        // Giải nội bộ luôn có banner/info trong map; chỉ giải ngoài mới cần URL dự phòng.
         bannerUrl: tournament.bannerLink || BANNER_MAP[type] || (internal ? '' : FALLBACK_BANNER),
         newsUrl: tournament.newsLink || INFO_MAP[type] || (internal ? '' : SUPPORT_URL),
         resultUrl: tournament.resultLink !== undefined ? tournament.resultLink : getDefaultResultUrl(type),
@@ -1027,8 +964,6 @@ function trapModalFocus(event) {
     }
 }
 
-/* ============================ Điều hướng & render chính ============================ */
-
 function updateViewSwitcherButtons() {
     [['calendar', DOM.calendarViewButton], ['timeline', DOM.timelineViewButton]].forEach(([view, button]) => {
         if (!button) return;
@@ -1051,7 +986,6 @@ function updateMonthHeading() {
     if (DOM.monthLive) DOM.monthLive.textContent = `Đang xem tháng ${monthText} năm ${STATE.displayYear}`;
 }
 
-/** Giải bắt đầu từ tháng trước nhưng vẫn đang diễn ra; chỉ hiện khi xem tháng hiện tại. */
 function getCarryOverEvents(visibleEvents) {
     const today = getVietnamToday();
     if (STATE.displayYear !== today.year || STATE.displayMonth !== today.month) return [];
@@ -1109,7 +1043,6 @@ function setDisplayedMonth({ month = STATE.displayMonth, year = STATE.displayYea
 }
 
 function changeMonth(offset) {
-    // Date tự cuộn tháng/năm (0 - 1 => tháng 12 năm trước).
     const next = new Date(STATE.displayYear, STATE.displayMonth + offset, 1);
     setDisplayedMonth({ month: next.getMonth(), year: next.getFullYear() });
 }
@@ -1120,8 +1053,6 @@ function switchView(view) {
     updateViewSwitcherButtons();
     renderActiveView();
 }
-
-/* ============================ 9. Menu chọn tháng/năm ============================ */
 
 const SELECT_MENU = { el: null, kind: '', trigger: null, isOpen: false };
 let selectMenuPositionFrame = 0;
@@ -1196,7 +1127,6 @@ function positionSelectMenu() {
 
     const margin = 8;
     const rect = trigger.getBoundingClientRect();
-    // Để nhãn quyết định chiều rộng menu thay vì kế thừa nút kích hoạt rộng hơn.
     const width = menu.offsetWidth;
     const height = menu.offsetHeight;
     const viewportWidth = document.documentElement.clientWidth;
@@ -1329,8 +1259,6 @@ function initializeSelectMenus() {
     window.addEventListener('resize', scheduleSelectMenuPosition, { passive: true });
     window.addEventListener('scroll', scheduleSelectMenuPosition, { passive: true });
 }
-
-/* ============================ 10. Timeline ============================ */
 
 function createTimelineEvent(tournament, { carryOver = false } = {}) {
     const parts = tournament._startDateParts;
@@ -1486,7 +1414,6 @@ function renderTimeline(events, carryOverEvents) {
     DOM.timelineContainer.replaceChildren(list);
 }
 
-/** Click vào vùng trống của card mở modal; link bên trong card giữ hành vi riêng. */
 function bindTimelineEvents() {
     DOM.timelineContainer?.addEventListener('click', event => {
         if (event.target.closest('a')) return;
@@ -1495,16 +1422,11 @@ function bindTimelineEvents() {
     });
 }
 
-/* ============================ 11. Tải dữ liệu & cache ============================ */
-
 const SCHEDULE_CACHE_KEY = 'tvlt_schedule_cache_v1';
 const SCHEDULE_CACHE_TTL_MS = 5 * 60 * 1000;
 const SCHEDULE_CACHE_MAX_STALE_MS = DAY_MS;
 
-/**
- * Nguồn dữ liệu nằm sau một adapter để sau này thay bằng Notion mà không phải
- * sửa phần chuẩn hoá, lọc hay hiển thị.
- */
+/* Keep API-specific loading behind one adapter. */
 const scheduleDataAdapter = {
     async fetch() {
         const response = await fetch(CONFIG.API_URL, { headers: { Accept: 'application/json' } });
@@ -1528,7 +1450,6 @@ const scheduleDataAdapter = {
     }
 };
 
-/** Thời điểm cập nhật từ API (không có múi giờ => giờ Việt Nam); thiếu/sai thì dùng giờ hiện tại. */
 function parseLastUpdated(data) {
     let value = String(data.lastUpdated || data.events[0]?.timestamp || '').trim().replace(' ', 'T');
     if (value && !TIMEZONE_SUFFIX.test(value)) value += '+07:00';
@@ -1589,7 +1510,7 @@ function writeScheduleCache(data) {
 }
 
 function clearScheduleCache() {
-    try { localStorage.removeItem(SCHEDULE_CACHE_KEY); } catch { /* storage không khả dụng */ }
+    try { localStorage.removeItem(SCHEDULE_CACHE_KEY); } catch {  }
 }
 
 function showScheduleError(error) {
@@ -1692,8 +1613,6 @@ async function loadTournaments() {
     }
     await refreshScheduleData({ background: false });
 }
-
-/* ============================ 12. Khởi tạo ============================ */
 
 function initializeEventListeners() {
     window.addEventListener('keydown', event => {

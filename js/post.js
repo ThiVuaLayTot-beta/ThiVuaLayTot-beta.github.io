@@ -1,16 +1,11 @@
-/**
- * Tiện ích đọc bài (_layouts/post.html): thời gian đọc, mục lục tự động và các nút
- * sao chép (liên kết trang, khối mã, mã giải đấu).
- *
- * Phụ thuộc main.js (nạp trước) cho window.removeVietnameseTones.
- */
+/* Reading utilities for article pages. */
 (() => {
 "use strict";
 
 const WORDS_PER_MINUTE = 200;
 const COPY_FEEDBACK_MS = 1600;
 
-/** Sao chép văn bản; dùng execCommand khi trình duyệt không có Clipboard API. */
+/* Use execCommand only when Clipboard API is unavailable. */
 async function copyTextToClipboard(value) {
     const text = String(value ?? "");
     if (navigator.clipboard && window.isSecureContext) {
@@ -29,10 +24,6 @@ async function copyTextToClipboard(value) {
     if (!copied) throw new Error("Trình duyệt không hỗ trợ sao chép.");
 }
 
-/**
- * Nút sao chép: hiện phản hồi ngắn rồi trả về nhãn gốc. Nhãn gốc được ghi nhớ
- * một lần, nên bấm liên tiếp hoặc sau lỗi không làm kẹt nhãn phản hồi.
- */
 function bindCopyButton(button, getText, { errorLabel }) {
     const originalLabel = button.textContent.trim();
     let resetTimer = 0;
