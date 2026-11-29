@@ -1,18 +1,6 @@
-/**
- * Hạ tầng dùng chung cho các trang bảng giải đấu (/events/tournaments/*):
- *
- *  A. Tiện ích dữ liệu: escape/URL, định dạng, cache, hàng đợi request, avatar, modal chi tiết.
- *  B. Bảng kết quả: lọc, tìm kiếm, sắp xếp theo thuộc tính data-* và đồng bộ bộ lọc với URL.
- *
- * Được nạp (defer) trước tournament-fetcher.js hoặc aggregated-fetcher.js trong
- * _layouts/event.html. Các hàm mà HTML inline gọi (onkeyup/onchange/onclick) nằm trên
- * window: searchTable, toggleTourDropdown; mọi thứ khác dùng qua window.TVLTTournamentCommon.
- */
+/* Shared sorting, filtering and modal behavior for tournament tables. */
 (() => {
 'use strict';
-
-/* ################################ A. DỮ LIỆU & TIỆN ÍCH ################################ */
-/* ============================ Hằng số ============================ */
 
 const CHESS_COM_URL = 'https://www.chess.com';
 const CHESS_COM_API = 'https://api.chess.com/pub';
@@ -49,7 +37,6 @@ const TIME_ICONS = Object.freeze({
     standard: { name: 'Rapid', path: '/bundles/web/images/icons/smileys/2x/live.png' }
 });
 
-/** Trạng thái tài khoản chess.com bị hạn chế -> sắc thái (CSS), icon và mô tả. */
 const ACCOUNT_BADGES = Object.freeze({
     'closed:abuse': { tone: 'closed', icon: 'bx bx-dislike', text: 'Bị khóa: Lạm dụng' },
     'closed:fair_play_violations': { tone: 'closed', icon: 'bx bx-block', text: 'Bị khóa: Fair Play' },
@@ -65,15 +52,12 @@ const RANK_BADGES = Object.freeze({
     6: '⭐ Hạng 6'
 });
 
-/* ============================ Escape & URL ============================ */
-
 const HTML_ESCAPES = Object.freeze({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' });
 
 function escapeHTML(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => HTML_ESCAPES[character]);
 }
 
-/** Chỉ chấp nhận http(s); trả về href tuyệt đối hoặc `fallback`. */
 function safeHttpUrl(value, fallback = '#') {
     try {
         const url = new URL(String(value ?? ''), window.location.origin);
@@ -83,8 +67,6 @@ function safeHttpUrl(value, fallback = '#') {
     }
 }
 
-/* ============================ Định dạng ============================ */
-
 function iconHTML(src, size = 15) {
     return `<img src="${escapeHTML(safeHttpUrl(src))}" width="${size}" height="${size}" alt="" style="display: inline-block; vertical-align: middle;">`;
 }
@@ -93,28 +75,24 @@ function getRankBadge(rank) {
     return RANK_BADGES[rank] || (rank ? `Hạng ${escapeHTML(rank)}` : 'N/A');
 }
 
-/** Huy hiệu đầy đủ (icon + mô tả), dùng trong modal chi tiết kỳ thủ. */
 function formatAccountBadge(status) {
     const badge = ACCOUNT_BADGES[status];
     if (!badge) return '';
     return `<div class="user-badges-component"><div class="user-badges-badge user-badges-${badge.tone}"><span class="${badge.icon}"></span><span>${badge.text}</span></div></div>`;
 }
 
-/** Chỉ icon (mô tả nằm ở aria-label và tooltip), đặt sau ô điểm trong bảng. */
 function formatAccountIcon(status) {
     const badge = ACCOUNT_BADGES[status];
     if (!badge) return '';
     return `<span class="user-status-icon user-status-icon--${badge.tone}" role="img" aria-label="${badge.text}" title="${badge.text}"><i class="${badge.icon}" aria-hidden="true"></i></span>`;
 }
 
-/** "{tc} {Bullet|Blitz|Rapid|Standard}" kèm icon của thể loại thời gian. */
 function formatTimeControl(timeControl, timeClass) {
     const icon = TIME_ICONS[timeClass];
     const iconMarkup = icon ? iconHTML(CHESS_COM_URL + icon.path) : '';
     return `${escapeHTML(timeControl)} ${icon?.name || 'Standard'}${iconMarkup}`;
 }
 
-/** Timestamp (giây) -> "HHhMM, ngày dd/mm/yyyy" theo giờ trình duyệt; `clockSeparator` đổi dấu giữa giờ và phút. */
 function formatTimestamp(seconds, clockSeparator = 'h') {
     if (!seconds) return 'N/A';
     const date = new Date(seconds * 1000);
@@ -147,7 +125,6 @@ function calculateDuration(startSeconds, endSeconds) {
     return 'N/A';
 }
 
-/** "180+2" (giây) hoặc "180" -> "3+2" / "3+0" (phút+tăng); thiếu/sai -> "3+0". */
 function parseTimeControl(timeControl) {
     if (!timeControl) return '3+0';
     const toMinutes = seconds => (seconds >= 60 ? Math.floor(seconds / 60) : seconds);
@@ -159,10 +136,6 @@ function parseTimeControl(timeControl) {
     return Number.isNaN(seconds) ? '3+0' : `${toMinutes(seconds)}+0`;
 }
 
-/**
- * Nhãn thể thức (Arena / Swiss). `spaced` giữ nguyên khoảng trắng giữa các
- * thành phần như trang giải thường vẫn dùng; trang tổng hợp dùng bản liền.
- */
 function formatTournamentType(rounds, duration, spaced) {
     const gap = spaced ? ' ' : '';
     if (rounds === 1) {
@@ -171,9 +144,6 @@ function formatTournamentType(rounds, duration, spaced) {
     return `<span class="tournament-format-type"><a href="https://chess.com/terms/swiss-chess" target="_blank" rel="noopener noreferrer">Hệ Thụy Sĩ</a>${gap}<span class="tournament-format-detail">${escapeHTML(rounds)} vòng</span><img src="https://chess.com/bundles/web/images/color-icons/tournaments.3a561883.svg" width="15" height="15" alt="Swiss" style="vertical-align:middle"></span>`;
 }
 
-/* ============================ Cache ============================ */
-
-/** Cache hai tầng: Map trong bộ nhớ + localStorage (có hạn dùng), tự dọn khi đầy. */
 function createCache(prefix) {
     const memory = new Map();
     return {
@@ -190,7 +160,6 @@ function createCache(prefix) {
                     localStorage.removeItem(prefix + key);
                 }
             } catch {
-                // Dữ liệu hỏng hoặc storage bị chặn: coi như chưa có cache.
             }
             return null;
         },
@@ -202,11 +171,11 @@ function createCache(prefix) {
                 if (error.name === 'QuotaExceededError') removeStoredKeys(prefix);
             }
         },
-        /** Chỉ lưu trong bộ nhớ (không ghi localStorage). */
+        
         setMemory(key, val) {
             memory.set(key, val);
         },
-        /** Xoá các khoá localStorage bắt đầu bằng prefix + keyPrefix (dọn cache phiên bản cũ). */
+        
         removeStored(keyPrefix = '') {
             removeStoredKeys(prefix + keyPrefix);
         }
@@ -219,20 +188,11 @@ function removeStoredKeys(startsWith) {
             .filter(key => key.startsWith(startsWith))
             .forEach(key => localStorage.removeItem(key));
     } catch {
-        // localStorage không khả dụng.
     }
 }
 
-/* ============================ Request queue ============================ */
-
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-/**
- * Hàng đợi request: giới hạn đồng thời, gộp request trùng URL đang bay,
- * thử lại một lần (429 chờ 2s, lỗi mạng chờ 1s), trả về null khi thất bại.
- * Nếu có `cache`, kiểm tra cache trước và lưu kết quả với TTL do `getTtl(url)`
- * quyết định (null => chỉ lưu bộ nhớ).
- */
 function createRequestManager({ maxConcurrent = MAX_CONCURRENT_REQUESTS, cache = null, getTtl = () => null } = {}) {
     let active = 0;
     const waiting = [];
@@ -306,7 +266,6 @@ function createRequestManager({ maxConcurrent = MAX_CONCURRENT_REQUESTS, cache =
     return { fetch: fetchResource };
 }
 
-/** Điểm cuối cùng của từng kỳ thủ ở vòng cuối: Map(username lowercase -> points). */
 async function fetchFinalPoints(requests, tournamentId, rounds) {
     const pointsMap = new Map();
     if (!(rounds > 0)) return pointsMap;
@@ -325,13 +284,6 @@ async function fetchFinalPoints(requests, tournamentId, rounds) {
     return pointsMap;
 }
 
-/* ============================ Avatar ============================ */
-
-/**
- * Tải hồ sơ cho mọi ô kỳ thủ trong `rows` (mỗi username một request), rồi cập
- * nhật avatar + icon trạng thái tài khoản (sau ô điểm). `onProfile({ username, avatar, status, cells })`
- * cho phép trang lưu thêm dữ liệu.
- */
 async function hydratePlayerCells(rows, loadProfile, onProfile) {
     const byUsername = new Map();
     rows.forEach(row => {
@@ -362,10 +314,6 @@ async function hydratePlayerCells(rows, loadProfile, onProfile) {
     }));
 }
 
-/**
- * Gom các dòng vừa hoàn thành và chỉ bắt đầu tải avatar sau khi chúng đã được
- * vẽ (hai khung hình), thay vì mỗi dòng một cặp requestAnimationFrame.
- */
 function createAvatarLoader(loadProfile, onProfile) {
     let pendingRows = null;
     return row => {
@@ -384,11 +332,8 @@ function createAvatarLoader(loadProfile, onProfile) {
     };
 }
 
-/* ============================ Modal ============================ */
-
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** Modal #scoreModal (layout event.html) có quản lý focus, Esc, bẫy Tab và đóng khi bấm nền. */
 function createModalManager() {
     let previousFocus = null;
     let previousOverflow = '';
@@ -466,7 +411,7 @@ function createModalManager() {
         }
     }
 
-    /** Gắn nút đóng, bấm nền và bàn phím (chỉ một lần). */
+    
     function bind() {
         if (bound) return;
         bound = true;
@@ -481,13 +426,9 @@ function createModalManager() {
     return { show, close, bind };
 }
 
-/* ################################ B. BẢNG KẾT QUẢ ################################ */
-/* ============================ Hằng số (bảng) ============================ */
-
 const DEFAULT_SORT = 'date-desc';
 const SEARCH_DEBOUNCE_MS = 100;
 
-/** Giá trị của #sortFilter -> thuộc tính data-* trên <tr> dùng làm khoá sắp xếp. */
 const SORT_ATTRIBUTES = Object.freeze({
     'date-desc': 'data-start-time',
     'date-asc': 'data-start-time',
@@ -497,7 +438,6 @@ const SORT_ATTRIBUTES = Object.freeze({
     'tours-asc': 'data-tours-count'
 });
 
-/** Các ô nhập đơn (search, sort) đồng bộ với query string. Thứ tự = thứ tự tham số trên URL. */
 const FIELD_FILTERS = Object.freeze([
     {
         elementId: 'searchInput',
@@ -513,7 +453,6 @@ const FIELD_FILTERS = Object.freeze([
     }
 ]);
 
-/** Các nhóm hộp kiểm đồng bộ với query string (chỉ lưu khi không chọn đủ tất cả). */
 const GROUP_FILTERS = Object.freeze([
     { groupId: 'timeclass-checkbox-group', param: 'speed' },
     { groupId: 'variant-checkbox-group', param: 'var' },
@@ -530,7 +469,6 @@ const normalizeWithAliases = aliases => value => {
 
 const byId = id => document.getElementById(id);
 
-/** Gọi `func` sau `wait` ms kể từ lần gọi cuối cùng. */
 function debounce(func, wait) {
     let timeout;
     return (...args) => {
@@ -539,26 +477,19 @@ function debounce(func, wait) {
     };
 }
 
-/* ============================ Checkbox helpers ============================ */
-
 function getCheckboxes(groupId) {
     return Array.from(byId(groupId)?.querySelectorAll('input[type="checkbox"]') ?? []);
 }
 
-/** Đọc một nhóm hộp kiểm bằng một truy vấn DOM duy nhất. */
 function readCheckboxGroup(groupId) {
     const boxes = getCheckboxes(groupId);
     const checked = boxes.filter(box => box.checked).map(box => box.value);
     return { checked, total: boxes.length, isFiltering: checked.length < boxes.length };
 }
 
-/** Tham số URL (ngăn cách bởi khoảng trắng hoặc "+") -> danh sách giá trị lowercase. */
 const parseListParam = value => value.toLowerCase().split(/[\s+]+/).filter(Boolean);
 
-/** Giá trị của một hộp kiểm có thể gồm nhiều từ (vd. "bughouse crazyhouse ..."). */
 const splitCheckboxValue = value => value.toLowerCase().split(/\s+/).filter(Boolean);
-
-/* ============================ URL <-> bộ lọc ============================ */
 
 function loadTournamentFiltersFromURL() {
     const params = new URLSearchParams(window.location.search);
@@ -607,8 +538,6 @@ function saveTournamentFiltersToURL() {
     }
 }
 
-/* ============================ Sắp xếp ============================ */
-
 function getTournamentTbody() {
     const table = byId('tournament-results-table');
     if (!table) return null;
@@ -617,11 +546,7 @@ function getTournamentTbody() {
 
 const sortState = { tbody: null, value: null, rowCount: -1, rows: [], keys: [], orders: [] };
 
-/**
- * Sắp xếp các dòng đã hoàn thành cùng các dòng giữ chỗ (skeleton) như một
- * chuỗi. Dòng giữ chỗ mang sẵn khoá sắp xếp từ metadata nên khi được thay bằng
- * dòng thật, vị trí của các dòng khác không đổi.
- */
+/* Sort completed rows and placeholders together so loading never changes row positions. */
 function sortTournamentRows() {
     const tbody = getTournamentTbody();
     if (!tbody) return false;
@@ -646,7 +571,6 @@ function sortTournamentRows() {
     );
 
     // Không đoán vị trí khi chưa biết khoá sắp xếp. Trang giải thường nạp đủ
-    // metadata cho mọi dòng giữ chỗ; trang tổng hợp chờ đủ khoá số lượng rồi mới sắp theo số.
     if (!sortableRows.length || sortableRows.some(row => !row.hasAttribute(sortAttribute))) return false;
     if (
         sortValue === sortState.value &&
@@ -695,9 +619,6 @@ function sortTournamentRows() {
     return true;
 }
 
-/* ============================ Lọc ============================ */
-
-// Văn bản (viết hoa) của từng dòng; được xoá theo dòng khi nội dung dòng đó đổi.
 const rowTextCache = new WeakMap();
 let rowObserver = null;
 let observedTbody = null;
@@ -718,7 +639,6 @@ function watchRowContent(tbody) {
         rowObserver = new MutationObserver(invalidateRowTexts);
         rowObserver.observe(tbody, { childList: true, characterData: true, subtree: true });
     }
-    // Xử lý ngay các thay đổi chưa được giao để cache không bao giờ cũ.
     invalidateRowTexts(rowObserver.takeRecords());
 }
 
@@ -731,7 +651,6 @@ function getRowText(row) {
     return text;
 }
 
-/** Danh sách điều kiện thuộc tính đang bật: dòng phải có thuộc tính và giá trị (đã chuẩn hoá) nằm trong `allowed`. */
 function buildAttributeFilters() {
     const timeClass = readCheckboxGroup('timeclass-checkbox-group');
     const variant = readCheckboxGroup('variant-checkbox-group');
@@ -804,8 +723,6 @@ function filterTournamentTable() {
     if (notMatchRow) notMatchRow.style.display = matchedCount === 0 && !hasPendingRows ? '' : 'none';
 }
 
-/* ============================ Dropdown ============================ */
-
 function toggleTourDropdown(id) {
     const element = byId(id);
     if (!element) return;
@@ -822,8 +739,6 @@ window.addEventListener('click', event => {
 });
 
 const searchTable = debounce(filterTournamentTable, SEARCH_DEBOUNCE_MS);
-
-/* ============================ Giao diện công khai ============================ */
 
 // Các hàm HTML inline gọi trực tiếp.
 window.loadTournamentFiltersFromURL = loadTournamentFiltersFromURL;

@@ -1,14 +1,4 @@
-/**
- * Trang kết quả từng giải (tvlt / cbtt / dttv): đọc danh sách ID giải từ gist,
- * lấy dữ liệu từ API chess.com và điền dần vào bảng.
- *
- * Luồng chính:
- *  1. Dựng bảng với một dòng giữ chỗ (skeleton) cho mỗi giải.
- *  2. Tải metadata của mọi giải để gắn khoá sắp xếp/lọc cho dòng giữ chỗ, rồi sắp xếp một lần.
- *  3. Mỗi giải tải bảng điểm cuối và thay đúng dòng giữ chỗ của nó; avatar tải sau khi dòng đã được vẽ.
- *
- * Phụ thuộc: tournament-table.js (nạp trước): tiện ích dữ liệu + lọc/sắp xếp bảng.
- */
+/* Loads and renders final standings for each tournament. */
 (() => {
 'use strict';
 
@@ -26,7 +16,6 @@ const {
 
 const COLUMN_COUNT = 4 + TOP_PLAYERS;
 
-/** Tên đăng nhập có nhiều tài khoản/biệt danh -> tên hiển thị thống nhất. */
 const SPECIAL_PLAYERS = new Map([
     ['m_dinhhoangviet', 'M-DinhHoangViet'],
     ['tungjohn_playing_chess', 'M-DinhHoangViet'],
@@ -49,9 +38,6 @@ const cache = createCache('tvlt_');
 const requests = createRequestManager();
 const modal = createModalManager();
 
-/* ============================ Dữ liệu kỳ thủ (cho modal) ============================ */
-
-// username (lowercase) -> { avatar, status, breakdown[], tourIds:Set }
 const playerStore = new Map();
 
 function getPlayerEntry(username) {
@@ -64,7 +50,6 @@ function getPlayerEntry(username) {
     return entry;
 }
 
-/** Thêm thành tích của một giải (bỏ qua nếu giải đó đã có). */
 function addPlayerResult(username, result) {
     const entry = getPlayerEntry(username);
     if (entry.tourIds.has(result.tourId)) return;
@@ -77,8 +62,6 @@ function setPlayerProfile(username, avatar, status) {
     entry.avatar = avatar || entry.avatar;
     entry.status = status || entry.status;
 }
-
-/* ============================ Modal nội dung ============================ */
 
 function showPlayerModal(username) {
     const entry = playerStore.get(username.toLowerCase());
@@ -152,8 +135,6 @@ function showCustomVariantModal(setup) {
     modal.show('Thế cờ ban đầu', `<div class="calendar-wrapper" style="padding: 20px; color: var(--neutral-100); word-break: break-all;">Xem thế cờ: <a href="https://lichess.org/analysis/${encodeURIComponent(setup)}" target="_blank" rel="noopener noreferrer">${escapeHTML(setup)}</a></div>`);
 }
 
-/* ============================ Tải dữ liệu ============================ */
-
 async function getTournament(id) {
     const key = `t_${id}`;
     const cached = cache.get(key);
@@ -177,7 +158,6 @@ async function getPlayerProfile(username) {
     return data;
 }
 
-/** Các trường cần dùng của dữ liệu API, tính một lần cho mỗi giải. */
 function readTournamentMeta(data) {
     const settings = data.settings || {};
     const setup = settings.initial_setup || null;
@@ -196,7 +176,6 @@ function readTournamentMeta(data) {
     };
 }
 
-/** Top kỳ thủ: xếp theo hạng (nếu có) rồi theo điểm. */
 function pickTopPlayers(data, pointsMap) {
     return (data.players || [])
         .map(player => {
@@ -212,8 +191,6 @@ function pickTopPlayers(data, pointsMap) {
         .sort((a, b) => (a.rank || Infinity) - (b.rank || Infinity) || b.points - a.points)
         .slice(0, TOP_PLAYERS);
 }
-
-/* ============================ Dựng dòng ============================ */
 
 function formatVariantLink(variant, setup) {
     const config = VARIANTS[variant.toLowerCase()] || { name: variant, url: '/terms', icon: '/bundles/web/images/icons/smileys/2x/board.png' };
@@ -252,7 +229,6 @@ function renderPlayerCell(username, points, tour, rank) {
         </td>`;
 }
 
-/** Nội dung các ô của một giải đã hoàn thành. */
 function renderTournamentCells(id, data, meta, topPlayers) {
     const duration = meta.rounds === 1 ? calculateDuration(meta.startTime, meta.endTime) : '';
     const tour = {
@@ -300,8 +276,6 @@ function markRowFailed(row, id) {
 
 const searchTable = () => window.searchTable?.();
 
-/* ============================ Khởi tạo trang ============================ */
-
 async function init(type = 'tvlt', containerId = 'tournament-table') {
     const container = document.getElementById(containerId);
     if (!container) return;
@@ -342,7 +316,6 @@ async function init(type = 'tvlt', containerId = 'tournament-table') {
         setPlayerProfile(username, avatar, status);
     });
 
-    // Bước 1: metadata của mọi giải, để gắn khoá sắp xếp/lọc cho dòng giữ chỗ.
     const metadataResults = await Promise.allSettled(ids.map(id => getTournament(id)));
 
     // Dòng nào chưa biết khoá thì có vị trí dự phòng ở cuối.

@@ -1,14 +1,6 @@
-/**
- * Tiện ích dùng chung cho tournament-fetcher.js và aggregated-fetcher.js
- * (các trang /events/tournaments/*).
- *
- * File này phải được nạp (defer) TRƯỚC hai fetcher; xem _layouts/event.html.
- * Giao diện công khai: window.TVLTTournamentCommon.
- */
+/* Shared API, cache, avatar and modal utilities for tournament pages. */
 (() => {
 'use strict';
-
-/* ============================ Hằng số ============================ */
 
 const CHESS_COM_URL = 'https://www.chess.com';
 const CHESS_COM_API = 'https://api.chess.com/pub';
@@ -60,15 +52,12 @@ const RANK_BADGES = Object.freeze({
     6: '⭐ Hạng 6'
 });
 
-/* ============================ Escape & URL ============================ */
-
 const HTML_ESCAPES = Object.freeze({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' });
 
 function escapeHTML(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => HTML_ESCAPES[character]);
 }
 
-/** Chỉ chấp nhận http(s); trả về href tuyệt đối hoặc `fallback`. */
 function safeHttpUrl(value, fallback = '#') {
     try {
         const url = new URL(String(value ?? ''), window.location.origin);
@@ -77,8 +66,6 @@ function safeHttpUrl(value, fallback = '#') {
         return fallback;
     }
 }
-
-/* ============================ Định dạng ============================ */
 
 function iconHTML(src, size = 15) {
     return `<img src="${escapeHTML(safeHttpUrl(src))}" width="${size}" height="${size}" alt="" style="display: inline-block; vertical-align: middle;">`;
@@ -94,14 +81,12 @@ function formatAccountBadge(status) {
     return `<div class="user-badges-component"><div class="user-badges-badge ${badge.className}"><span class="${badge.icon}"></span><span>${badge.text}</span></div></div>`;
 }
 
-/** "{tc} {Bullet|Blitz|Rapid|Standard}" kèm icon của thể loại thời gian. */
 function formatTimeControl(timeControl, timeClass) {
     const icon = TIME_ICONS[timeClass];
     const iconMarkup = icon ? iconHTML(CHESS_COM_URL + icon.path) : '';
     return `${escapeHTML(timeControl)} ${icon?.name || 'Standard'}${iconMarkup}`;
 }
 
-/** Timestamp (giây) -> "HHhMM, ngày dd/mm/yyyy" theo giờ trình duyệt; `clockSeparator` đổi dấu giữa giờ và phút. */
 function formatTimestamp(seconds, clockSeparator = 'h') {
     if (!seconds) return 'N/A';
     const date = new Date(seconds * 1000);
@@ -134,7 +119,6 @@ function calculateDuration(startSeconds, endSeconds) {
     return 'N/A';
 }
 
-/** "180+2" (giây) hoặc "180" -> "3+2" / "3+0" (phút+tăng); thiếu/sai -> "3+0". */
 function parseTimeControl(timeControl) {
     if (!timeControl) return '3+0';
     const toMinutes = seconds => (seconds >= 60 ? Math.floor(seconds / 60) : seconds);
@@ -146,10 +130,6 @@ function parseTimeControl(timeControl) {
     return Number.isNaN(seconds) ? '3+0' : `${toMinutes(seconds)}+0`;
 }
 
-/**
- * Nhãn thể thức (Arena / Swiss). `spaced` giữ nguyên khoảng trắng giữa các
- * thành phần như trang giải thường vẫn dùng; trang tổng hợp dùng bản liền.
- */
 function formatTournamentType(rounds, duration, spaced) {
     const gap = spaced ? ' ' : '';
     if (rounds === 1) {
@@ -158,9 +138,6 @@ function formatTournamentType(rounds, duration, spaced) {
     return `<span class="tournament-format-type"><a href="https://chess.com/terms/swiss-chess" target="_blank" rel="noopener noreferrer">Hệ Thụy Sĩ</a>${gap}<span class="tournament-format-detail">${escapeHTML(rounds)} vòng</span><img src="https://chess.com/bundles/web/images/color-icons/tournaments.3a561883.svg" width="15" height="15" alt="Swiss" style="vertical-align:middle"></span>`;
 }
 
-/* ============================ Cache ============================ */
-
-/** Cache hai tầng: Map trong bộ nhớ + localStorage (có hạn dùng), tự dọn khi đầy. */
 function createCache(prefix) {
     const memory = new Map();
     return {
@@ -189,11 +166,11 @@ function createCache(prefix) {
                 if (error.name === 'QuotaExceededError') removeStoredKeys(prefix);
             }
         },
-        /** Chỉ lưu trong bộ nhớ (không ghi localStorage). */
+        
         setMemory(key, val) {
             memory.set(key, val);
         },
-        /** Xoá các khoá localStorage bắt đầu bằng prefix + keyPrefix (dọn cache phiên bản cũ). */
+        
         removeStored(keyPrefix = '') {
             removeStoredKeys(prefix + keyPrefix);
         }
@@ -206,20 +183,12 @@ function removeStoredKeys(startsWith) {
             .filter(key => key.startsWith(startsWith))
             .forEach(key => localStorage.removeItem(key));
     } catch {
-        // localStorage không khả dụng.
     }
 }
 
-/* ============================ Request queue ============================ */
-
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-/**
- * Hàng đợi request: giới hạn đồng thời, gộp request trùng URL đang bay,
- * thử lại một lần (429 chờ 2s, lỗi mạng chờ 1s), trả về null khi thất bại.
- * Nếu có `cache`, kiểm tra cache trước và lưu kết quả với TTL do `getTtl(url)`
- * quyết định (null => chỉ lưu bộ nhớ).
- */
+/* Request queue deduplicates URLs, limits concurrency and retries transient failures once. */
 function createRequestManager({ maxConcurrent = MAX_CONCURRENT_REQUESTS, cache = null, getTtl = () => null } = {}) {
     let active = 0;
     const waiting = [];
@@ -293,7 +262,6 @@ function createRequestManager({ maxConcurrent = MAX_CONCURRENT_REQUESTS, cache =
     return { fetch: fetchResource };
 }
 
-/** Điểm cuối cùng của từng kỳ thủ ở vòng cuối: Map(username lowercase -> points). */
 async function fetchFinalPoints(requests, tournamentId, rounds) {
     const pointsMap = new Map();
     if (!(rounds > 0)) return pointsMap;
@@ -312,13 +280,6 @@ async function fetchFinalPoints(requests, tournamentId, rounds) {
     return pointsMap;
 }
 
-/* ============================ Avatar ============================ */
-
-/**
- * Tải hồ sơ cho mọi ô kỳ thủ trong `rows` (mỗi username một request), rồi cập
- * nhật avatar + huy hiệu tài khoản. `onProfile({ username, avatar, status, cells })`
- * cho phép trang lưu thêm dữ liệu.
- */
 async function hydratePlayerCells(rows, loadProfile, onProfile) {
     const byUsername = new Map();
     rows.forEach(row => {
@@ -349,10 +310,6 @@ async function hydratePlayerCells(rows, loadProfile, onProfile) {
     }));
 }
 
-/**
- * Gom các dòng vừa hoàn thành và chỉ bắt đầu tải avatar sau khi chúng đã được
- * vẽ (hai khung hình), thay vì mỗi dòng một cặp requestAnimationFrame.
- */
 function createAvatarLoader(loadProfile, onProfile) {
     let pendingRows = null;
     return row => {
@@ -371,11 +328,9 @@ function createAvatarLoader(loadProfile, onProfile) {
     };
 }
 
-/* ============================ Modal ============================ */
-
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** Modal #scoreModal (layout event.html) có quản lý focus, Esc, bẫy Tab và đóng khi bấm nền. */
+/* Score modal manages focus, Escape and background clicks. */
 function createModalManager() {
     let previousFocus = null;
     let previousOverflow = '';
@@ -453,7 +408,7 @@ function createModalManager() {
         }
     }
 
-    /** Gắn nút đóng, bấm nền và bàn phím (chỉ một lần). */
+    
     function bind() {
         if (bound) return;
         bound = true;
@@ -467,8 +422,6 @@ function createModalManager() {
 
     return { show, close, bind };
 }
-
-/* ============================ Giao diện công khai ============================ */
 
 window.TVLTTournamentCommon = Object.freeze({
     CHESS_COM_URL, CHESS_COM_API, GIST_BASE, DEFAULT_AVATAR, TOP_PLAYERS, TTL, VARIANTS,
