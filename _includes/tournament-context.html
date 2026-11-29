@@ -1,0 +1,36 @@
+{%- comment -%}
+  Khối thông tin đầu trang bảng giải (/events/tournaments/*): người phụ trách + góp ý, hỗ trợ.
+
+  Tham số:
+    owner      (bắt buộc) tên người phụ trách
+    owner_url  (bắt buộc) liên kết tới người phụ trách, vd. /leaders#own
+    event_url  (tuỳ chọn) trang giới thiệu giải; bỏ trống thì không hiện liên kết
+    admin      (tuỳ chọn) quản trị viên hỗ trợ, mặc định M-DinhHoangViet
+    admin_url  (tuỳ chọn) mặc định /leaders#admin3
+    forum_url  (tuỳ chọn) mặc định bài đăng góp ý trên diễn đàn CLB
+{%- endcomment -%}
+{%- assign admin = include.admin | default: "M-DinhHoangViet" -%}
+{%- assign admin_url = include.admin_url | default: "/leaders#admin3" -%}
+{%- assign forum_url = include.forum_url | default: "https://chess.com/clubs/forum/view/danh-sach-cac-giai-da-to-chuc-clb-tvlt?clubId=325849&amp;quote_id=131524731&amp;page=1#comment_box" -%}
+<ul class="tournament-page-context" aria-label="Người phụ trách và hỗ trợ giải đấu">
+    <li class="tournament-page-context__item">
+        <span class="tournament-page-context__icon" aria-hidden="true"><i class="bx bx-user-check"></i></span>
+        <div class="tournament-page-context__body">
+            <span class="tournament-page-context__label">Người phụ trách</span>
+            <p class="tournament-page-context__details">
+                <a href="{{ include.owner_url }}">{{ include.owner }}</a> phụ trách giải đấu này.
+                {%- if include.event_url %} <a href="{{ include.event_url }}">Xem thông tin giải đấu</a>{% endif %}
+            </p>
+        </div>
+    </li>
+    <li class="tournament-page-context__item">
+        <span class="tournament-page-context__icon" aria-hidden="true"><i class="bx bx-message-rounded-dots"></i></span>
+        <div class="tournament-page-context__body">
+            <span class="tournament-page-context__label">Góp ý và hỗ trợ</span>
+            <p class="tournament-page-context__details">
+                Bạn có thể <a href="{{ forum_url }}" target="_blank" rel="noopener noreferrer">gửi góp ý trên diễn đàn của câu lạc bộ<span class="visually-hidden"> (mở trong tab mới)</span></a>
+                hoặc liên hệ <a href="{{ admin_url }}">quản trị viên {{ admin }}</a>.
+            </p>
+        </div>
+    </li>
+</ul>

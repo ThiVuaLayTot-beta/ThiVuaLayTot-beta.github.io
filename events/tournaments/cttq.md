@@ -15,31 +15,7 @@ event_data_source: aggregated
     <li><a href="dttv">Đấu Trường Thí Vua</a></li>
 </ul>
 
-<div class="tournament-page-context">
-    <div class="tournament-page-context__item">
-        <span class="tournament-page-context__icon" aria-hidden="true"><i class="bx bx-user-check"></i></span>
-        <div class="tournament-page-context__body">
-            <span class="tournament-page-context__label">Người phụ trách</span>
-            <div class="tournament-page-context__details">
-                <a href="/leaders#admin3">M-DinhHoangViet</a>
-                <span>phụ trách giải đấu này.</span>
-                <a href="/events/cttq-chien-truong-thi-quan">Xem thông tin giải đấu</a>
-            </div>
-        </div>
-    </div>
-    <div class="tournament-page-context__item">
-        <span class="tournament-page-context__icon" aria-hidden="true"><i class="bx bx-message-rounded-dots"></i></span>
-        <div class="tournament-page-context__body">
-            <span class="tournament-page-context__label">Góp ý và hỗ trợ</span>
-            <div class="tournament-page-context__details">
-                <span>Bạn có thể</span>
-                <a href="https://chess.com/clubs/forum/view/danh-sach-cac-giai-da-to-chuc-clb-tvlt?clubId=325849&amp;quote_id=131524731&amp;page=1#comment_box" target="_blank" rel="noopener noreferrer">gửi góp ý trên diễn đàn của câu lạc bộ</a>
-                <span>hoặc liên hệ</span>
-                <a href="/leaders#admin3">quản trị viên M-DinhHoangViet</a><span>.</span>
-            </div>
-        </div>
-    </div>
-</div>
+{% include tournament-context.html owner="M-DinhHoangViet" owner_url="/leaders#admin3" event_url="/events/cttq-chien-truong-thi-quan" %}
 <div class="filter-group-container" style="margin-bottom: 25px;">
 <div class="tour-top-grid">
 <div class="tour-select-container" style="grid-column: span 2;"><select id="sortFilter" class="tour-select-btn" onchange="searchTable()"><option value="date-desc">Tháng tổ chức (Gần đây nhất)</option><option value="date-asc">Tháng tổ chức (Lâu đời nhất)</option><option value="players-desc">Số lượng kỳ thủ (Nhiều nhất)</option><option value="players-asc">Số lượng kỳ thủ (Ít nhất)</option><option value="tours-desc">Số lượng giải đấu (Nhiều nhất)</option><option value="tours-asc">Số lượng giải đấu (Ít nhất)</option></select></div>

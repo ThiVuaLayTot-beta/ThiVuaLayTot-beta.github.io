@@ -300,8 +300,8 @@ function renderPlayerCell(player, monthId) {
                             <a class="user-username-component user-tagline-username" href="${profileUrl}" target="_blank" rel="noopener noreferrer">${safeUsername}</a>
                         </div>
                         <div class="post-user-status">
-                            <span class="player-status-badge"></span>
                             <span class="score-display" style="font-weight: bold;">${escapeHTML(player.totalPoints)} ĐIỂM</span>
+                            <span class="player-status-icon"></span>
                         </div>
                     </div>
                 </div>

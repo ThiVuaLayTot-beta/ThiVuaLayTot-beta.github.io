@@ -52,21 +52,21 @@
 .tour-search-input:focus { border-color: var(--color-primary-light); background: rgba(25, 40, 75, .95); box-shadow: 0 0 20px rgba(56, 189, 248, .3); }
 .tour-search-icon { position: absolute; top: 50%; left: 16px; color: rgba(56, 189, 248, .5); font-size: 18px; pointer-events: none; transform: translateY(-50%); }
 .tour-misc { gap: var(--space-md);}
-/* Compact event context: ownership and support remain easy to scan. */
+/* Khối "người phụ trách" và "góp ý, hỗ trợ" đầu trang bảng giải (_includes/tournament-context.html). */
 .tournament-page-context {
   display: grid;
   grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
-  align-items: center;
   gap: 12px 24px;
   margin: 18px 0 20px;
   padding: 11px 14px;
+  list-style: none;
   border: 1px solid rgba(148, 163, 184, .16);
   border-radius: 12px;
   background: linear-gradient(110deg, rgba(30, 41, 59, .42), rgba(15, 23, 42, .32));
 }
 .tournament-page-context__item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   min-width: 0;
 }
@@ -96,22 +96,22 @@
   line-height: 1.35;
 }
 .tournament-page-context__details {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 7px;
+  margin: 0;
   color: var(--neutral-300, #cbd5e1);
-  font-size: .8rem;
-  line-height: 1.45;
+  font-size: .82rem;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
+/* Liên kết có gạch chân mờ: không chỉ dựa vào màu để nhận biết. */
 .tournament-page-context__details a {
   color: var(--color-primary-light, #7dd3fc);
   font-weight: 650;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: rgba(125, 211, 252, .35);
   text-underline-offset: 3px;
+  transition: text-decoration-color var(--transition-base, .2s ease);
 }
-.tournament-page-context__details a:hover { text-decoration: underline; }
+.tournament-page-context__details a:hover { text-decoration-color: currentColor; }
 .tournament-page-context__details a:focus-visible {
   border-radius: 2px;
   outline: 2px solid var(--color-primary-light, #7dd3fc);
@@ -463,6 +463,22 @@
 }
 .user-badges-closed { background:rgba(185,28,28,.2); color:#fecaca; border-color:rgba(248,113,113,.34); }
 .user-badges-inactive { background:rgba(100,116,139,.16); color:#cbd5e1; border-color:rgba(148,163,184,.24); }
+/* Trạng thái tài khoản trong bảng: chỉ icon đặt sau ô điểm (mô tả ở tooltip/aria-label; modal có huy hiệu đầy đủ). */
+.player-status-icon { display:inline-flex; flex:0 0 auto; }
+.player-status-icon:empty { display:none; }
+.user-status-icon {
+  display:inline-grid;
+  place-items:center;
+  width:20px;
+  height:20px;
+  border:1px solid transparent;
+  border-radius:6px;
+  font-size:.8rem;
+  line-height:1;
+  cursor:help;
+}
+.user-status-icon--closed { background:rgba(185,28,28,.2); color:#fecaca; border-color:rgba(248,113,113,.34); }
+.user-status-icon--inactive { background:rgba(100,116,139,.16); color:#cbd5e1; border-color:rgba(148,163,184,.24); }
 .score-display {
   display:inline-flex;
   align-items:baseline;

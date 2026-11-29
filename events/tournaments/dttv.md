@@ -15,30 +15,7 @@ title: Bảng tổng giải Đấu Trường Thí Vua
     <li><a href="dttv" class="active">Đấu Trường Thí Vua</a></li>
 </ul>
 
-<div class="tournament-page-context">
-    <div class="tournament-page-context__item">
-        <span class="tournament-page-context__icon" aria-hidden="true"><i class="bx bx-user-check"></i></span>
-        <div class="tournament-page-context__body">
-            <span class="tournament-page-context__label">Người phụ trách</span>
-            <div class="tournament-page-context__details">
-                <a href="/leaders#admin2">FR-CH_TheClanTeamIsMine</a>
-                <span>phụ trách giải đấu này.</span>
-            </div>
-        </div>
-    </div>
-    <div class="tournament-page-context__item">
-        <span class="tournament-page-context__icon" aria-hidden="true"><i class="bx bx-message-rounded-dots"></i></span>
-        <div class="tournament-page-context__body">
-            <span class="tournament-page-context__label">Góp ý và hỗ trợ</span>
-            <div class="tournament-page-context__details">
-                <span>Bạn có thể</span>
-                <a href="https://chess.com/clubs/forum/view/danh-sach-cac-giai-da-to-chuc-clb-tvlt?clubId=325849&amp;quote_id=131524731&amp;page=1#comment_box" target="_blank" rel="noopener noreferrer">gửi góp ý trên diễn đàn của câu lạc bộ</a>
-                <span>hoặc liên hệ</span>
-                <a href="/leaders#admin3">quản trị viên M-DinhHoangViet</a><span>.</span>
-            </div>
-        </div>
-    </div>
-</div>
+{% include tournament-context.html owner="FR-CH_TheClanTeamIsMine" owner_url="/leaders#admin2" %}
 <div class="filter-group-container" style="margin-bottom: 25px;">
 <div class="tour-top-grid">
 <div class="tour-dropdown" id="tournament-speed-dropdown"><div class="tour-dropdown-btn" onclick="toggleTourDropdown('tournament-speed-dropdown')"><div class="tour-dropdown-btn-content"><i class="bx bx-time"></i><span>Thể lệ</span></div><span class="bx bx-chevron-down tour-dropdown-arrow"></span></div><div class="tour-dropdown-menu" id="timeclass-checkbox-group">

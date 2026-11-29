@@ -49,10 +49,11 @@ const TIME_ICONS = Object.freeze({
     standard: { name: 'Rapid', path: '/bundles/web/images/icons/smileys/2x/live.png' }
 });
 
+/** Trạng thái tài khoản chess.com bị hạn chế -> sắc thái (CSS), icon và mô tả. */
 const ACCOUNT_BADGES = Object.freeze({
-    'closed:abuse': { className: 'user-badges-closed', icon: 'bx bx-dislike', text: 'Bị khóa: Lạm dụng' },
-    'closed:fair_play_violations': { className: 'user-badges-closed', icon: 'bx bx-block', text: 'Bị khóa: Fair Play' },
-    closed: { className: 'user-badges-inactive', icon: 'bx bx-no-signal', text: 'Bị khóa' }
+    'closed:abuse': { tone: 'closed', icon: 'bx bx-dislike', text: 'Bị khóa: Lạm dụng' },
+    'closed:fair_play_violations': { tone: 'closed', icon: 'bx bx-block', text: 'Bị khóa: Fair Play' },
+    closed: { tone: 'inactive', icon: 'bx bx-no-signal', text: 'Bị khóa' }
 });
 
 const RANK_BADGES = Object.freeze({
@@ -92,10 +93,18 @@ function getRankBadge(rank) {
     return RANK_BADGES[rank] || (rank ? `Hạng ${escapeHTML(rank)}` : 'N/A');
 }
 
+/** Huy hiệu đầy đủ (icon + mô tả), dùng trong modal chi tiết kỳ thủ. */
 function formatAccountBadge(status) {
     const badge = ACCOUNT_BADGES[status];
     if (!badge) return '';
-    return `<div class="user-badges-component"><div class="user-badges-badge ${badge.className}"><span class="${badge.icon}"></span><span>${badge.text}</span></div></div>`;
+    return `<div class="user-badges-component"><div class="user-badges-badge user-badges-${badge.tone}"><span class="${badge.icon}"></span><span>${badge.text}</span></div></div>`;
+}
+
+/** Chỉ icon (mô tả nằm ở aria-label và tooltip), đặt sau ô điểm trong bảng. */
+function formatAccountIcon(status) {
+    const badge = ACCOUNT_BADGES[status];
+    if (!badge) return '';
+    return `<span class="user-status-icon user-status-icon--${badge.tone}" role="img" aria-label="${badge.text}" title="${badge.text}"><i class="${badge.icon}" aria-hidden="true"></i></span>`;
 }
 
 /** "{tc} {Bullet|Blitz|Rapid|Standard}" kèm icon của thể loại thời gian. */
@@ -320,7 +329,7 @@ async function fetchFinalPoints(requests, tournamentId, rounds) {
 
 /**
  * Tải hồ sơ cho mọi ô kỳ thủ trong `rows` (mỗi username một request), rồi cập
- * nhật avatar + huy hiệu tài khoản. `onProfile({ username, avatar, status, cells })`
+ * nhật avatar + icon trạng thái tài khoản (sau ô điểm). `onProfile({ username, avatar, status, cells })`
  * cho phép trang lưu thêm dữ liệu.
  */
 async function hydratePlayerCells(rows, loadProfile, onProfile) {
@@ -341,14 +350,14 @@ async function hydratePlayerCells(rows, loadProfile, onProfile) {
 
         const avatar = safeHttpUrl(profile.avatar || DEFAULT_AVATAR, DEFAULT_AVATAR);
         const status = profile.status || 'N/A';
-        const badgeHTML = formatAccountBadge(status);
+        const statusIconHTML = formatAccountIcon(status);
         onProfile?.({ username, avatar, status, cells });
 
         cells.forEach(cell => {
             const image = cell.querySelector('.cc-avatar-img');
             if (image && profile.avatar) image.src = avatar;
-            const statusElement = cell.querySelector('.player-status-badge');
-            if (statusElement) statusElement.innerHTML = badgeHTML;
+            const statusElement = cell.querySelector('.player-status-icon');
+            if (statusElement) statusElement.innerHTML = statusIconHTML;
         });
     }));
 }
@@ -824,7 +833,7 @@ window.toggleTourDropdown = toggleTourDropdown;
 
 window.TVLTTournamentCommon = Object.freeze({
     CHESS_COM_URL, CHESS_COM_API, GIST_BASE, DEFAULT_AVATAR, TOP_PLAYERS, TTL, VARIANTS,
-    escapeHTML, safeHttpUrl, iconHTML, getRankBadge, formatAccountBadge, formatTimeControl,
+    escapeHTML, safeHttpUrl, iconHTML, getRankBadge, formatAccountBadge, formatAccountIcon, formatTimeControl,
     formatTimestamp, calculateDuration, parseTimeControl, formatTournamentType,
     createCache, createRequestManager, fetchFinalPoints,
     hydratePlayerCells, createAvatarLoader, createModalManager,
