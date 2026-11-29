@@ -1,27 +1,4 @@
-{%- comment -%}
-  Khung dùng chung cho các trang bảng tổng kết trong /events/tournaments/.
-
-  Tham số bắt buộc:
-    heading          Nội dung tiêu đề H1 (có thể chứa liên kết HTML)
-    description      Mô tả trang (có thể chứa liên kết HTML)
-    owner            Tên người phụ trách
-    owner_url        Liên kết hồ sơ người phụ trách
-    active_tab       Một trong: tvlt, cttq, cbtt, dttv
-    tournament_key   Mã giải dùng cho data-fetch-tournament / data-fetch-aggregated
-
-  Tham số tuỳ chọn:
-    header_class       Class bổ sung cho header
-    event_url          Liên kết trang giới thiệu giải
-    admin              Quản trị viên hỗ trợ (mặc định M-DinhHoangViet)
-    admin_url          Liên kết quản trị viên (mặc định /leaders#admin3)
-    forum_url          Liên kết góp ý trên diễn đàn
-    filter_mode        tournament (mặc định) hoặc aggregated
-    variant_mode       grouped (mặc định) hoặc detailed
-    search_placeholder Placeholder ô tìm kiếm
-    count_label        Nhãn bộ đếm (mặc định: giải)
-
-  Các phần riêng của từng giải như logo thương hiệu vẫn được đặt tại trang gọi include.
-{%- endcomment -%}
+{%- comment -%}Shared header, navigation, filters and result container for tournament pages.{%- endcomment -%}
 
 {%- assign admin = include.admin | default: "M-DinhHoangViet" -%}
 {%- assign admin_url = include.admin_url | default: "/leaders#admin3" -%}

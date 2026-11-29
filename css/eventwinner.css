@@ -52,7 +52,7 @@
 .tour-search-input:focus { border-color: var(--color-primary-light); background: rgba(25, 40, 75, .95); box-shadow: 0 0 20px rgba(56, 189, 248, .3); }
 .tour-search-icon { position: absolute; top: 50%; left: 16px; color: rgba(56, 189, 248, .5); font-size: 18px; pointer-events: none; transform: translateY(-50%); }
 .tour-misc { gap: var(--space-md);}
-/* Khối "người phụ trách" và "góp ý, hỗ trợ" đầu trang bảng giải (_includes/tournament-context.html). */
+
 .tournament-page-context {
   display: grid;
   grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
@@ -102,7 +102,7 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-/* Liên kết có gạch chân mờ: không chỉ dựa vào màu để nhận biết. */
+
 .tournament-page-context__details a {
   color: var(--color-primary-light, #7dd3fc);
   font-weight: 650;
@@ -129,7 +129,6 @@
 #loading-status { display: flex; align-items: center; justify-content: center; margin: var(--space-lg) 0; padding: var(--space-sm); border: var(--border-width-base) solid rgba(56, 189, 248, .2); border-radius: var(--border-radius-lg); background: rgba(30, 41, 59, .6); color: var(--neutral-200); font-size: var(--fs-sm); font-weight: var(--fw-medium); text-align: center; }
 #loading-status.loading-status-badge { display: inline-flex; gap: 0.25rem; width: max-content; height: max-content; margin: 0; padding: 5px 10px; border-width: var(--border-width-thin); font-size: var(--fs-xs); white-space: nowrap; flex-shrink: 0; }
 
-/* Tournament loading placeholders: animate a single composited highlight layer. */
 @keyframes tournament-skeleton-shimmer {
   from { transform: translate3d(-105%, 0, 0); }
   to { transform: translate3d(105%, 0, 0); }
@@ -226,8 +225,6 @@
 .score-modal-dialog .score-detail-table th, .score-modal-dialog .score-detail-table td { padding: 10px; }
 .score-detail-table tfoot td { border-top: 2px solid var(--cyan-400); background: rgba(255, 255, 255, .05); }
 
-/* Ice Blue & Slate Bento Design - Community & Event Cards */
-
 @media (max-width: 1024px) {
   .table { margin: var(--space-xl) 0; }
   .name-tour { min-width: 15rem; }
@@ -291,8 +288,6 @@
   .skeleton { animation: none; }
 }
 
-
-/* Tournament results: dark navy palette aligned with the site's global theme. */
 .table {
   max-width:100%;
   margin:20px 0 26px;
@@ -345,7 +340,6 @@
 .styled-table thead th.winner,
 .styled-table thead th.players-count { text-align:center; }
 
-/* Restore the established column proportions for desktop tables. */
 #tournament-table .styled-table th.name-tour { width:200px; }
 #tournament-table .styled-table th.organization-day { width:160px; }
 #tournament-table .styled-table th.rules { width:220px; }
@@ -463,7 +457,7 @@
 }
 .user-badges-closed { background:rgba(185,28,28,.2); color:#fecaca; border-color:rgba(248,113,113,.34); }
 .user-badges-inactive { background:rgba(100,116,139,.16); color:#cbd5e1; border-color:rgba(148,163,184,.24); }
-/* Trạng thái tài khoản trong bảng: chỉ icon đặt sau ô điểm (mô tả ở tooltip/aria-label; modal có huy hiệu đầy đủ). */
+
 .player-status-icon { display:inline-flex; flex:0 0 auto; }
 .player-status-icon:empty { display:none; }
 .user-status-icon {
@@ -511,7 +505,6 @@
 .score-detail-table th, .score-detail-table td { padding:10px 11px; white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
 .tour-misc { display:flex; justify-content:flex-end; align-items:center; min-width:0; }
 
-/* Tablet: trim each player column without making names overflow. */
 @media (max-width:1024px) {
   #tournament-table .styled-table { min-width:1780px; }
   #cttq-months-container .styled-table { min-width:1500px; }
@@ -520,7 +513,6 @@
   .cc-avatar-img { width:34px; height:34px; }
 }
 
-/* Mobile: preserve all six rankings in a compact, horizontally scrollable table. */
 @media (max-width:768px) {
   .table { max-height:72vh; margin:16px 0 22px; border-radius:11px; }
   #tournament-table .styled-table { min-width:1720px; }
@@ -550,7 +542,6 @@
   .cc-avatar-img { transition:none; }
 }
 
-/* Score breakdown dialog: fit the table on desktop, swipe it horizontally on touch screens. */
 .score-detail-table-scroll {
   width: 100%;
   max-width: 100%;
@@ -587,7 +578,6 @@
   }
 }
 
-/* Clear keyboard focus on event and result-table controls. */
 .event-winner-card :focus-visible,
 .filter-group-container :focus-visible,
 .score-modal-dialog :focus-visible,

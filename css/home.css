@@ -1,4 +1,4 @@
-/* TVLT homepage — chess cinematic responsive system */
+
 
 .home-page {
   position: relative;
@@ -732,7 +732,7 @@
     opacity: 1;
     transform: none !important;
   }
-}/* Focused reveal effects for the current Ice Blue & Slate layout. */
+}
 .reveal-on-scroll,
 [data-reveal] {
   opacity: 0;
@@ -745,7 +745,6 @@
   transform: none;
 }
 
-/* Ice Blue & Slate final pass for the Architectural Bento hero */
 .hero-v2{border-color:rgba(125,211,252,.18)}
 .hero-v2__actions .btn{box-shadow:0 4px 14px rgba(56,189,248,.18)}
 .hero-v2__actions .btn:hover{box-shadow:0 8px 24px rgba(56,189,248,.28)}
@@ -756,7 +755,6 @@
 .bento-card--connect a:focus-visible,.hero-v2__actions a:focus-visible{outline:2px solid var(--accent-ice-soft);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.hero-v2 *,.hero-bento-dock *,.hero-v2__actions .btn,.bento-card{animation:none!important;transition:none!important}.bento-card:hover,.hero-v2__actions .btn:hover{transform:none!important}}
 
-/* Keep the founder identity stacked while the six social shortcuts stay aligned. */
 @media (max-width: 768px) {
     .bento-card--connect .bento-founder {
         display: flex !important;
@@ -784,7 +782,6 @@
     }
 }
 
-/* Homepage hero — editorial two-column layout with a deliberate bento rail. */
 .home-page > .hero-v2 {
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(390px, .88fr);
@@ -836,9 +833,7 @@
 
 .home-page > .hero-v2 #hero-title .hero-v2__brand {
   display: block;
-  /* background-clip:text only paints inside the element box. With line-height < 1.05 the
-     descender of "y" (and the tone marks) fell outside it and were clipped, so give the box
-     extra room and cancel it with negative margins to keep the layout unchanged. */
+  /* Prevent Vietnamese tone marks from clipping in gradient text. */
   padding: .14em .06em .24em;
   margin: -.14em -.06em -.24em;
   background: linear-gradient(115deg, #e0f2fe 0%, var(--accent-ice-soft) 48%, #818cf8 100%);
@@ -1224,7 +1219,6 @@
   }
 }
 
-/* Keep the first hero content clear of the fixed site navigation. */
 @media (max-width: 1100px) {
   .home-page > .hero-v2 {
     padding-top: calc(72px + 2rem + env(safe-area-inset-top, 0px));
@@ -1237,7 +1231,6 @@
   }
 }
 
-/* Founder profile — a focused editorial feature, separate from community metrics. */
 .founder-section {
   position: relative;
   padding: clamp(3.5rem, 6vw, 6rem) 0;
@@ -1574,10 +1567,6 @@
   }
 }
 
-/* Homepage motion layer consolidated from home-motion.css. */
-/* Homepage motion layer for the current Bento layout.
-   Load after home.css. Animations use opacity, translate and transform only. */
-
 @keyframes tvltHomeRise {
   from {
     opacity: 0;
@@ -1600,7 +1589,6 @@
   }
 }
 
-/* Hero entrance: target the real center column and Bento cards. */
 .home-page > .hero-v2 .hero-v2__center > .eyebrow,
 .home-page > .hero-v2 .hero-v2__center > #hero-title,
 .home-page > .hero-v2 .hero-v2__center > .hero-v2__lead,
@@ -1637,7 +1625,6 @@
   animation-delay: 450ms;
 }
 
-/* A restrained pulse around the welcome indicator. */
 .home-page > .hero-v2 .eyebrow__dot {
   position: relative;
   isolation: isolate;
@@ -1654,7 +1641,6 @@
   animation: tvltHomeDotWave 2.8s ease-out infinite;
 }
 
-/* Small, responsive feedback on the actual homepage action icons. */
 .home-page > .hero-v2 .hero-v2__actions .btn .bx {
   transition: transform .24s cubic-bezier(.34, 1.56, .64, 1);
 }
@@ -1670,8 +1656,6 @@
   }
 }
 
-/* Scroll reveal is activated only by JS and only for elements below the fold.
-   A separate attribute avoids the legacy [data-reveal] rules in home.css. */
 .home-motion-ready [data-home-reveal] {
   opacity: 0;
   translate: 0 24px;
@@ -1687,7 +1671,6 @@
   will-change: auto;
 }
 
-/* Section rules draw outward from the heading once it enters view. */
 .home-motion-ready .section-kicker[data-home-reveal] .section-kicker__line {
   transform: scaleX(0);
   transition: transform .82s cubic-bezier(.22, 1, .36, 1) 150ms;

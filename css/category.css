@@ -1,4 +1,4 @@
-/* CATEGORY CARDS */
+
 
 .category-card-list {
   display: grid;
@@ -41,7 +41,6 @@
   height: 2px;
 }
 
-
 .category-card__content {
   padding: var(--space-lg);
   display: flex;
@@ -71,7 +70,6 @@
   object-position: center;
   border-radius: 0;
 }
-
 
 .category-card__title {
   display: -webkit-box;
@@ -229,7 +227,6 @@
   }
 }
 
-/* Ice Blue & Slate category refinements */
 .category-filter-container {
   margin: 16px 0 20px
 }
@@ -271,7 +268,6 @@
   }
 }
 
-/* Category Subpage Animations & Spotlight */
 .category-card {
   position: relative;
   overflow: hidden;
@@ -363,7 +359,7 @@
     transform: none;
   }
 }
-/* Shared Ice Blue interaction states */
+
 .category-card a:focus-visible,
 .category-card button:focus-visible,
 #post-filter-input:focus-visible {
