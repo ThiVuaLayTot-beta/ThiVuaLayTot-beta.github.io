@@ -30,7 +30,7 @@ const requests = createRequestManager({
 });
 const modal = createModalManager();
 
-const TABLE_HTML = '<div class="table"><table class="styled-table" id="tournament-results-table"><thead><tr><th class="month-in4">Tháng</th><th class="rules">Thống kê</th><th class="players-count">Kỳ thủ</th><th class="winner">🥇 Hạng 1</th><th class="winner">🥈 Hạng 2</th><th class="winner">🥉 Hạng 3</th><th class="winner">🎖️ Hạng 4</th><th class="winner">🏅 Hạng 5</th><th class="winner">⭐ Hạng 6</th></tr></thead><tbody id="tournament-tbody"><tr class="not-match" style="display: none"><td colspan="9" class="table-empty-state">Không tìm thấy kết quả nào phù hợp.</td></tr></tbody></table></div>';
+const TABLE_HTML = '<div class="table"><table class="styled-table" id="tournament-results-table"><thead><tr><th class="month-in4">Tháng</th><th class="month-in4">Thống kê</th><th class="players-count">Kỳ thủ</th><th class="winner">🥇 Hạng 1</th><th class="winner">🥈 Hạng 2</th><th class="winner">🥉 Hạng 3</th><th class="winner">🎖️ Hạng 4</th><th class="winner">🏅 Hạng 5</th><th class="winner">⭐ Hạng 6</th></tr></thead><tbody id="tournament-tbody"><tr class="not-match" style="display: none"><td colspan="9" class="table-empty-state">Không tìm thấy kết quả nào phù hợp.</td></tr></tbody></table></div>';
 
 const SKELETON_ROW_HTML = `
     <td><div class="skeleton skeleton-text" style="width: 80%;"></div></td>

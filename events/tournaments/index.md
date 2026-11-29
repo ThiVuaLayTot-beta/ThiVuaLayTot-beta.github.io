@@ -32,7 +32,7 @@ description: Tổng hợp các hệ thống giải đấu chính thức đã đ�
             </div>
         </div>
         <div class="tournament-card">
-            <img class="tournament-logo" src="/images/events/cbtt-swiss.png" alt="CBTT" title="Cờ Bí Thí Tốt">
+            <img class="tournament-logo" src="/images/events/logo/cbtt-swiss.png" alt="CBTT" title="Cờ Bí Thí Tốt">
             <div class="tournament-content">
                 <h3>Cờ Bí Thí Tốt</h3>
                 <p>Giải đấu được tổ chức hàng tuần với giải thưởng hấp dẫn.</p>

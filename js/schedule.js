@@ -1315,10 +1315,10 @@ function createTimelineEvent(tournament, { carryOver = false } = {}) {
     const details = document.createElement('div');
     details.className = 'timeline-card-details';
     details.innerHTML = `
-        <div class="event-card-detail-item"><i class="bx bx-calendar" aria-hidden="true"></i><span><strong>Thời gian:</strong> ${escapeHTML(whenText)}</span></div>
-        <div class="event-card-detail-item"><i class="bx bx-grid-alt" aria-hidden="true"></i><span><strong>Thể lệ:</strong> ${renderMarkdownLinks(tournament.eventRules || NO_INFO)}</span></div>
-        <div class="event-card-detail-item"><i class="bx bxs-chess" aria-hidden="true"></i><span><strong>Ván đấu:</strong> ${formatGameRules(tournament.gameRules || NO_INFO)}</span></div>
-        <div class="event-card-detail-item"><i class="bx bxs-user-check" aria-hidden="true"></i><span><strong>Tổ chức:</strong> ${getOrganizerHTML(tournament.organizer || '', tournament.organizerLinks)}</span></div>`;
+        <div class="event-card-detail-item"><i class="bx bx-calendar" aria-hidden="true"></i><span><strong>Thời gian bắt đầu:</strong> ${escapeHTML(whenText)}</span></div>
+        <div class="event-card-detail-item"><i class="bx bx-grid-alt" aria-hidden="true"></i><span><strong>Thể lệ sự kiện:</strong> ${renderMarkdownLinks(tournament.eventRules || NO_INFO)}</span></div>
+        <div class="event-card-detail-item"><i class="bx bxs-chess" aria-hidden="true"></i><span><strong>Thể thức ván đấu:</strong> ${formatGameRules(tournament.gameRules || NO_INFO)}</span></div>
+        <div class="event-card-detail-item"><i class="bx bxs-user-check" aria-hidden="true"></i><span><strong>Tổ chức bởi:</strong> ${getOrganizerHTML(tournament.organizer || '', tournament.organizerLinks)}</span></div>`;
 
     const footer = document.createElement('div');
     footer.className = 'timeline-card-footer';

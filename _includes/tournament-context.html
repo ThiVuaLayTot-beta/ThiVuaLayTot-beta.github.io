@@ -24,9 +24,9 @@
     <li class="tournament-page-context__item">
         <span class="tournament-page-context__icon" aria-hidden="true"><i class="bx bx-user-check"></i></span>
         <div class="tournament-page-context__body">
-            <span class="tournament-page-context__label">Người phụ trách</span>
+            <span class="tournament-page-context__label">Thông tin về giải đấu</span>
             <p class="tournament-page-context__details">
-                <a href="{{ include.owner_url }}">{{ include.owner }}</a> phụ trách giải đấu này.
+                Ngưởi tổ chức: <a href="{{ include.owner_url }}">{{ include.owner }}</a>.
                 {%- if include.event_url %} <a href="{{ include.event_url }}">Xem thông tin giải đấu</a>{% endif %}
             </p>
         </div>
