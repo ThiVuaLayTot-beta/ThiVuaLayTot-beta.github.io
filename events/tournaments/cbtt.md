@@ -1,18 +1,17 @@
 ---
-layout: event
+layout: tournament-context
 title: Bảng tổng giải Cờ Bí Thí Tốt
+description: Tổng hợp các kỳ giải Cờ Bí Thí Tốt được tổ chức hàng tuần trong câu lạc bộ Thí Vua Lấy Tốt.
+tournament:
+  header_class: tournament-page-header
+  heading: 'Các kỳ thủ đạt giải <a href="/events/cbtt-co-bi-thi-tot">Cờ Bí Thí Tốt</a>'
+  description: 'Một sự kiện diễn ra hàng tuần trong câu lạc bộ Thí Vua Lấy Tốt và được tổ chức với tiền thưởng...'
+  owner: VN-SenJin
+  owner_url: "/leaders#admin4"
+  event_url: /events/cbtt-co-bi-thi-tot
+  active_tab: cbtt
+  key: cbtt
 ---
-
-{% include tournament-context.html
-    header_class="tournament-page-header"
-    heading='Các kỳ thủ đạt giải <a href="/events/cbtt-co-bi-thi-tot">Cờ Bí Thí Tốt</a>'
-    description='Một sự kiện diễn ra hàng tuần trong câu lạc bộ Thí Vua Lấy Tốt và được tổ chức với tiền thưởng...'
-    owner="VN-SenJin"
-    owner_url="/leaders#admin4"
-    event_url="/events/cbtt-co-bi-thi-tot"
-    active_tab="cbtt"
-    tournament_key="cbtt"
-%}
 
 <div class="tournament-page-brand tournament-page-brand--multi">
     <a href="/events/cbtt-co-bi-thi-tot">
