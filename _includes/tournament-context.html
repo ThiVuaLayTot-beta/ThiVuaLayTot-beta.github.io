@@ -1,17 +1,48 @@
 {%- comment -%}
-  Khối thông tin đầu trang bảng giải (/events/tournaments/*): người phụ trách + góp ý, hỗ trợ.
+  Khung dùng chung cho các trang bảng tổng kết trong /events/tournaments/.
 
-  Tham số:
-    owner      (bắt buộc) tên người phụ trách
-    owner_url  (bắt buộc) liên kết tới người phụ trách, vd. /leaders#own
-    event_url  (tuỳ chọn) trang giới thiệu giải; bỏ trống thì không hiện liên kết
-    admin      (tuỳ chọn) quản trị viên hỗ trợ, mặc định M-DinhHoangViet
-    admin_url  (tuỳ chọn) mặc định /leaders#admin3
-    forum_url  (tuỳ chọn) mặc định bài đăng góp ý trên diễn đàn CLB
+  Tham số bắt buộc:
+    heading          Nội dung tiêu đề H1 (có thể chứa liên kết HTML)
+    description      Mô tả trang (có thể chứa liên kết HTML)
+    owner            Tên người phụ trách
+    owner_url        Liên kết hồ sơ người phụ trách
+    active_tab       Một trong: tvlt, cttq, cbtt, dttv
+    tournament_key   Mã giải dùng cho data-fetch-tournament / data-fetch-aggregated
+
+  Tham số tuỳ chọn:
+    header_class       Class bổ sung cho header
+    event_url          Liên kết trang giới thiệu giải
+    admin              Quản trị viên hỗ trợ (mặc định M-DinhHoangViet)
+    admin_url          Liên kết quản trị viên (mặc định /leaders#admin3)
+    forum_url          Liên kết góp ý trên diễn đàn
+    filter_mode        tournament (mặc định) hoặc aggregated
+    variant_mode       grouped (mặc định) hoặc detailed
+    search_placeholder Placeholder ô tìm kiếm
+    count_label        Nhãn bộ đếm (mặc định: giải)
+
+  Các phần riêng của từng giải như logo thương hiệu vẫn được đặt tại trang gọi include.
 {%- endcomment -%}
+
 {%- assign admin = include.admin | default: "M-DinhHoangViet" -%}
 {%- assign admin_url = include.admin_url | default: "/leaders#admin3" -%}
 {%- assign forum_url = include.forum_url | default: "https://chess.com/clubs/forum/view/danh-sach-cac-giai-da-to-chuc-clb-tvlt?clubId=325849&amp;quote_id=131524731&amp;page=1#comment_box" -%}
+{%- assign filter_mode = include.filter_mode | default: "tournament" -%}
+{%- assign variant_mode = include.variant_mode | default: "grouped" -%}
+{%- assign search_placeholder = include.search_placeholder | default: "Tìm kiếm tên giải hoặc kỳ thủ..." -%}
+{%- assign count_label = include.count_label | default: "giải" -%}
+
+<header{% if include.header_class %} class="{{ include.header_class }}"{% endif %}>
+    <h1 class="page-title">{{ include.heading }}</h1>
+    <p class="page-decription">{{ include.description }}</p>
+</header>
+
+<ul class="nav-tabs">
+    <li><a href="tvlt"{% if include.active_tab == "tvlt" %} class="active"{% endif %}>Thí Vua Lấy Tốt</a></li>
+    <li><a href="cttq"{% if include.active_tab == "cttq" %} class="active"{% endif %}>Chiến Trường Thí Quân</a></li>
+    <li><a href="cbtt"{% if include.active_tab == "cbtt" %} class="active"{% endif %}>Cờ Bí Thí Tốt</a></li>
+    <li><a href="dttv"{% if include.active_tab == "dttv" %} class="active"{% endif %}>Đấu Trường Thí Vua</a></li>
+</ul>
+
 <ul class="tournament-page-context" aria-label="Người phụ trách và hỗ trợ giải đấu">
     <li class="tournament-page-context__item">
         <span class="tournament-page-context__icon" aria-hidden="true"><i class="bx bx-user-check"></i></span>
@@ -34,3 +65,112 @@
         </div>
     </li>
 </ul>
+
+<div class="filter-group-container" style="margin-bottom: 25px;">
+    {% if filter_mode == "aggregated" %}
+    <div class="tour-top-grid">
+        <div class="tour-select-container" style="grid-column: span 2;">
+            <select id="sortFilter" class="tour-select-btn" onchange="searchTable()">
+                <option value="date-desc">Tháng tổ chức (Gần đây nhất)</option>
+                <option value="date-asc">Tháng tổ chức (Lâu đời nhất)</option>
+                <option value="players-desc">Số lượng kỳ thủ (Nhiều nhất)</option>
+                <option value="players-asc">Số lượng kỳ thủ (Ít nhất)</option>
+                <option value="tours-desc">Số lượng giải đấu (Nhiều nhất)</option>
+                <option value="tours-asc">Số lượng giải đấu (Ít nhất)</option>
+            </select>
+        </div>
+        <div class="tour-select-container" style="grid-column: span 2;">
+            <select id="cttq-status-filter" class="tour-select-btn" onchange="searchTable()">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="finished">Đã hoàn thành</option>
+                <option value="unfinished">Chưa hoàn thành</option>
+            </select>
+        </div>
+    </div>
+    <div class="tour-search-row">
+        <div class="tour-search-wrapper">
+            <span class="bx bx-search tour-search-icon"></span>
+            <input type="text" id="searchInput" class="tour-search-input" placeholder="{{ search_placeholder }}" onkeyup="searchTable()">
+        </div>
+        <div class="tour-misc">
+            <div id="loading-status" class="loading-status-badge">
+                <span id="statusIcon" class="bx bx-dots-horizontal-rounded" style="color:var(--primary-warning);font-size:large"></span>
+                <span id="current-tournament">0</span> {{ count_label }}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="tour-top-grid">
+        <div class="tour-dropdown" id="tournament-speed-dropdown">
+            <div class="tour-dropdown-btn" onclick="toggleTourDropdown('tournament-speed-dropdown')">
+                <div class="tour-dropdown-btn-content"><i class="bx bx-time"></i><span>Thể lệ</span></div>
+                <span class="bx bx-chevron-down tour-dropdown-arrow"></span>
+            </div>
+            <div class="tour-dropdown-menu" id="timeclass-checkbox-group">
+                <label class="custom-checkbox-container"><input type="checkbox" value="bullet" checked onchange="searchTable()"><span class="checkmark"></span> Bullet (Cờ Siêu chớp)</label>
+                <label class="custom-checkbox-container"><input type="checkbox" value="blitz" checked onchange="searchTable()"><span class="checkmark"></span> Blitz (Cờ chớp)</label>
+                <label class="custom-checkbox-container"><input type="checkbox" value="rapid" checked onchange="searchTable()"><span class="checkmark"></span> Rapid (Cờ Nhanh)</label>
+            </div>
+        </div>
+        <div class="tour-dropdown" id="tournament-variant-dropdown">
+            <div class="tour-dropdown-btn" onclick="toggleTourDropdown('tournament-variant-dropdown')">
+                <div class="tour-dropdown-btn-content"><i class="bx bxs-chess"></i><span>Biến thể</span></div>
+                <span class="bx bx-chevron-down tour-dropdown-arrow"></span>
+            </div>
+            <div class="tour-dropdown-menu" id="variant-checkbox-group">
+                {% if variant_mode == "detailed" %}
+                <label class="custom-checkbox-container"><input type="checkbox" value="standard" checked onchange="searchTable()"><span class="checkmark"></span> Cờ tiêu chuẩn</label>
+                <label class="custom-checkbox-container"><input type="checkbox" value="chess960" checked onchange="searchTable()"><span class="checkmark"></span> Chess960</label>
+                <label class="custom-checkbox-container"><input type="checkbox" value="crazyhouse" checked onchange="searchTable()"><span class="checkmark"></span> Crazyhouse</label>
+                <label class="custom-checkbox-container"><input type="checkbox" value="bughouse" checked onchange="searchTable()"><span class="checkmark"></span> Bughouse</label>
+                <label class="custom-checkbox-container"><input type="checkbox" value="kingofthehill" checked onchange="searchTable()"><span class="checkmark"></span> King of the hill</label>
+                <label class="custom-checkbox-container"><input type="checkbox" value="threecheck" checked onchange="searchTable()"><span class="checkmark"></span> 3 Chiếu</label>
+                <label class="custom-checkbox-container"><input type="checkbox" value="custom" checked onchange="searchTable()"><span class="checkmark"></span> Custom Position</label>
+                {% else %}
+                <label class="custom-checkbox-container"><input type="checkbox" value="standard" checked onchange="searchTable()"><span class="checkmark"></span> Cờ tiêu chuẩn</label>
+                <label class="custom-checkbox-container"><input type="checkbox" value="chess960" checked onchange="searchTable()"><span class="checkmark"></span> Chess960</label>
+                <label class="custom-checkbox-container"><input type="checkbox" value="bughouse crazyhouse kingofthehill custom threecheck" checked onchange="searchTable()"><span class="checkmark"></span> Các biến thể khác</label>
+                {% endif %}
+            </div>
+        </div>
+        <div class="tour-dropdown" id="tournament-format-dropdown">
+            <div class="tour-dropdown-btn" onclick="toggleTourDropdown('tournament-format-dropdown')">
+                <div class="tour-dropdown-btn-content"><i class="bx bx-medal"></i><span>Thể thức</span></div>
+                <span class="bx bx-chevron-down tour-dropdown-arrow"></span>
+            </div>
+            <div class="tour-dropdown-menu" id="format-checkbox-group">
+                <label class="custom-checkbox-container"><input type="checkbox" value="swiss" checked onchange="searchTable()"><span class="checkmark"></span> Hệ Thụy Sĩ (Swiss)</label>
+                <label class="custom-checkbox-container"><input type="checkbox" value="arena" checked onchange="searchTable()"><span class="checkmark"></span> Đấu trường Arena</label>
+            </div>
+        </div>
+        <div class="tour-select-container">
+            <select id="sortFilter" class="tour-select-btn" onchange="searchTable()">
+                <option value="date-desc">Ngày tổ chức (Gần đây nhất)</option>
+                <option value="date-asc">Ngày tổ chức (Lâu đời nhất)</option>
+                <option value="players-desc">Kỳ thủ tham gia (Nhiều nhất)</option>
+                <option value="players-asc">Kỳ thủ tham gia (Ít nhất)</option>
+            </select>
+        </div>
+    </div>
+    <div class="tour-search-row">
+        <div class="tour-search-wrapper">
+            <span class="bx bx-search tour-search-icon"></span>
+            <input type="text" id="searchInput" class="tour-search-input" placeholder="{{ search_placeholder }}" onkeyup="searchTable()">
+        </div>
+        <div class="tour-misc">
+            <div id="loading-status" class="loading-status-badge">
+                <span id="statusIcon" class="bx bx-dots-horizontal-rounded" style="color:var(--primary-warning);font-size:large"></span>
+                <span id="current-tournament">0</span> {{ count_label }}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<section class="tournament-results-section">
+    {% if filter_mode == "aggregated" %}
+    <div id="cttq-months-container" data-fetch-aggregated="{{ include.tournament_key }}"></div>
+    {% else %}
+    <div id="tournament-table" data-fetch-tournament="{{ include.tournament_key }}"></div>
+    {% endif %}
+</section>
