@@ -1,5 +1,5 @@
 ---
-layout: tournament-context
+layout: event
 title: Bảng tổng giải Đấu Trường Thí Vua
 description: Tổng hợp kỳ thủ và thứ hạng đạt được qua những kỳ giải đã tổ chức.
 tournament:

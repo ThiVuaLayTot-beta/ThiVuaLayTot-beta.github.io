@@ -1,5 +1,5 @@
 ---
-layout: tournament-context
+layout: event
 title: Bảng tổng giải Cờ Bí Thí Tốt
 description: Tổng hợp các kỳ giải Cờ Bí Thí Tốt được tổ chức hàng tuần trong câu lạc bộ Thí Vua Lấy Tốt.
 tournament:

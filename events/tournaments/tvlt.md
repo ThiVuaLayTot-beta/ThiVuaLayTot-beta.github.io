@@ -1,5 +1,5 @@
 ---
-layout: tournament-context
+layout: event
 title: Bảng tổng giải Thí Vua Lấy Tốt
 description: Sự kiện nổi bật với giải thưởng đa dạng và được livestream trực tiếp trên YouTube của Mr.TungJohn.
 tournament:

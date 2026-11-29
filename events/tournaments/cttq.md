@@ -1,5 +1,5 @@
 ---
-layout: tournament-context
+layout: event
 title: Bảng tổng giải Chiến Trường Thí Quân
 description: Tổng hợp thành tích các giải Chiến Trường Thí Quân theo từng tháng.
 event_data_source: aggregated
