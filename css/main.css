@@ -1561,7 +1561,6 @@ body {
                                                                                                                                                                                                                                                 transition: max-height 0.3s ease, opacity 0.3s ease !important;
                                                                                                                                                                                                                                                   }
                                                                                                                                                                                                                                                   }
-                                                                                                                                                                                                                                                  
 
 .search-modal-field{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
 .search-modal-field small{color:#64748b;font-size:.68rem}

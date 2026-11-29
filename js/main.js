@@ -176,7 +176,7 @@
             }
             reader = clone.body.getReader();
         } catch (error) {
-            // If cloning is unsupported or the body is already locked, at least
+            // Fall back to tracking the request until response headers arrive.
             end(id);
             return;
         }
@@ -190,7 +190,7 @@
             } catch (error) {
                 // Aborts and stream failures still settle the loading task.
             } finally {
-                try { reader.releaseLock(); } catch (error) {  }
+                try { reader.releaseLock(); } catch (error) {}
                 end(id);
             }
         })();

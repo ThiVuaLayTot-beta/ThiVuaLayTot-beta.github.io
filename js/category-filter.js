@@ -30,7 +30,6 @@
         return visible ? `Hiển thị ${visible}/${total} bài viết phù hợp.` : "Không tìm thấy bài viết phù hợp.";
     }
 
-    
     function ensureEmptyMessage(lastCard) {
         let empty = document.getElementById("category-empty-msg");
         if (empty) return empty;

@@ -166,11 +166,11 @@ function createCache(prefix) {
                 if (error.name === 'QuotaExceededError') removeStoredKeys(prefix);
             }
         },
-        
+
         setMemory(key, val) {
             memory.set(key, val);
         },
-        
+
         removeStored(keyPrefix = '') {
             removeStoredKeys(prefix + keyPrefix);
         }
@@ -408,7 +408,6 @@ function createModalManager() {
         }
     }
 
-    
     function bind() {
         if (bound) return;
         bound = true;

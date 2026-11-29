@@ -26,8 +26,6 @@
   const runningCounters = new Map();
   let revealObserver = null;
 
-  
-
   const STATS_CACHE_KEY = "tvlt_homepage_stats_cache_v1";
   const STATS_CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
   const CHESSCOM_CLUB_API = "https://api.chess.com/pub/club/thi-vua-lay-tot-tungjohn-playing-chess";
@@ -56,7 +54,7 @@
       setStat(eventsElement, stats.prizeEvents);
     };
     const saveCache = (value) => {
-      try { localStorage.setItem(STATS_CACHE_KEY, JSON.stringify(value)); } catch (error) {  }
+      try { localStorage.setItem(STATS_CACHE_KEY, JSON.stringify(value)); } catch (error) {}
     };
 
     try {
@@ -71,7 +69,7 @@
           return;
         }
       }
-    } catch (error) {  }
+    } catch (error) {}
 
     if (statsApiUrl) {
       try {
@@ -91,7 +89,7 @@
             return;
           }
         }
-      } catch (error) {  }
+      } catch (error) {}
     }
 
     if (!membersElement) return;
@@ -104,12 +102,9 @@
         setStat(membersElement, formatted);
         saveCache({ chesscomMembers: formatted, source: "chesscom-api", updatedAt: Date.now() });
       }
-    } catch (error) {  }
+    } catch (error) {}
   }
 
-  
-
-  
   function parseCounter(rawText) {
     const original = String(rawText).trim();
     const match = original.match(/^(\d[\d.,]*)(.*)$/);
@@ -121,7 +116,6 @@
     return { target, suffix: match[2], grouped: /[.,]/.test(match[1]), original };
   }
 
-  
   const getFinalText = (element, counter) => element.dataset.finalValue || counter.finalText;
 
   function stopCounter(element, counter) {
@@ -170,8 +164,6 @@
     }, delay);
   }
 
-  
-
   function initializeReveal() {
     if (!("IntersectionObserver" in window)) return;
 
@@ -210,9 +202,6 @@
     targets.forEach((element) => revealObserver.observe(element));
   }
 
-  
-
-  
   function completeMotion() {
     Array.from(runningCounters).forEach(([element, counter]) => settleCounter(element, counter));
 
