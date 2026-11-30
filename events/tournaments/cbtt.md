@@ -3,7 +3,6 @@ layout: event
 title: Bảng tổng giải Cờ Bí Thí Tốt
 description: Tổng hợp các kỳ giải Cờ Bí Thí Tốt được tổ chức hàng tuần trong câu lạc bộ Thí Vua Lấy Tốt.
 tournament:
-  header_class: tournament-page-header
   heading: 'Các kỳ thủ đạt giải <a href="/events/cbtt-co-bi-thi-tot">Cờ Bí Thí Tốt</a>'
   description: 'Một sự kiện diễn ra hàng tuần trong câu lạc bộ Thí Vua Lấy Tốt và được tổ chức với tiền thưởng...'
   owner: VN-SenJin
