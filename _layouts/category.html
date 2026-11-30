@@ -49,13 +49,6 @@
                 <p class="page-decription">{{ page.description }} <a href="{{ '/atom.xml' | relative_url }}"><span class="bx bx-rss" title="Atom RSS"></span></a></p>
             </header>
 
-{% if page.category == "events" %}
-            <div class="category-filter-container">
-                <label for="post-filter-input" class="visually-hidden">Lọc sự kiện theo tiêu đề hoặc từ khóa</label>
-                <input type="search" id="post-filter-input" aria-describedby="category-filter-status" placeholder="Lọc sự kiện theo tiêu đề hoặc mô tả..." class="control-input search-input">
-                <p id="category-filter-status" class="category-filter-status" role="status" aria-live="polite"></p>
-            </div>
-            {% endif %}
             <nav class="nav-tabs" aria-label="Danh mục bài viết">
                 <a href="/blog" {% if page.category == "blog" %}class="active" aria-current="page"{% endif %}>
                     <span class="bx bx-edit-alt" style="color:var(--legacy-green)"></span>
@@ -109,9 +102,6 @@
     </div>
 
     {% include footer.html %}
-    {% if page.category == "events" %}
-    <script src="/js/category-filter.js" defer></script>
-    {% endif %}
 </body>
 
 </html>
