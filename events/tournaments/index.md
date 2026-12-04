@@ -12,7 +12,7 @@ description: Tổng hợp các hệ thống giải đấu chính thức đã đ�
             <div class="tournament-content">
                 <h3>Thí Vua Lấy Tốt</h3>
                 <p>Siêu giải được tổ chức có thưởng và được phát trực tiếp trên kênh của <a href="https://youtube.com/channel/UCvNW1NAWWjblgrP6JQI4MbQ" target="_blank">Mr.TungJohn</a>.</p>
-                <div class="tournament-organizer">Tổ chức bởi <a href="/leaders#own">Mr.TungJohn</a></div>
+                <div class="tournament-organizer">Tổ chức bởi <a href="/leaders#owner">Mr.TungJohn</a></div>
                 <div class="tournament-actions">
                     <a class="tournament-action" href="/events/tournaments/tvlt">Bảng tổng kết <span aria-hidden="true">→</span></a>
                     <a class="tournament-action" href="/events/tvlt-thi-vua-lay-tot">Thông tin sự kiện <span aria-hidden="true">↗</span></a>

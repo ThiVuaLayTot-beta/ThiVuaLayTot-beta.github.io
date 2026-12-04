@@ -10,7 +10,7 @@ description: Đội ngũ quản trị nhiệt tình, sẵn sàng hỗ trợ thà
 </ul>
 
 <div id="admins" class="leaders-only pos_header">
-    <h2 align="center">Các thành viên điều hành</h2>
+    <h2 id="own" align="center">Các thành viên điều hành</h2>
     <div class="people">
         <div id="owner" class="list-item-people">
             <div class="list-item-info">

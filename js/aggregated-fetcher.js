@@ -4,7 +4,7 @@
 
 const common = window.TVLTTournamentCommon;
 if (!common) {
-    console.error('tournament-common.js chưa được nạp; không thể hiển thị bảng tổng hợp.');
+    console.error('tournament-table.js chưa được nạp; không thể hiển thị bảng tổng hợp.');
     return;
 }
 const {

@@ -186,7 +186,6 @@
   );
 
   /* BORDERS & SHADOWS */
- --radius-card: 18px;
  --radius-pill: 999px;
 --border-radius-sm: 0.25rem;
   --border-radius-md: 0.5rem;

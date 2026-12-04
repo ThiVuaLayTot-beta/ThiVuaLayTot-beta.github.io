@@ -1515,6 +1515,7 @@ function clearScheduleCache() {
 
 function showScheduleError(error) {
     setScheduleState('error');
+    setText(DOM.lastUpdated, 'Chưa tải được');
     if (!DOM.errorState) return;
 
     const wrapper = document.createElement('div');
