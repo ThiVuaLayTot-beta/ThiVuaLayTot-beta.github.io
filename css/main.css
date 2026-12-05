@@ -1676,10 +1676,10 @@ button:disabled, input:disabled, select:disabled, textarea:disabled, .btn:disabl
 .btn, .btn-primary, .btn-secondary {
   border-radius: var(--radius-pill, 999px);
 }
-.category-card, .list-item-people, .social-card, .contact-card, .tournament-card, .post-card {
+.category-card, .post-card {
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
-.category-card:hover, .list-item-people:hover, .social-card:hover, .contact-card:hover, .tournament-card:hover, .post-card:hover {
+.category-card:hover, .post-card:hover {
   transform: translateY(-4px);
   border-color: var(--border-ice-hover, rgba(56, 189, 248, 0.42));
 }
@@ -1697,28 +1697,5 @@ button:disabled, input:disabled, select:disabled, textarea:disabled, .btn:disabl
     min-width: 44px;
     height: 44px;
     min-height: 44px;
-  }
-}
-@media (max-width: 768px) {
-  .page-title::before,
-  .page-title,
-  .page-decription,
-  .breadcrumb,
-  .list-item-people,
-  .social-card,
-  .social-card-group,
-  .social-link-item,
-  .contact-card,
-  .contact-method,
-  .contact-donation,
-  .video-card,
-  .card-list .card,
-  .about-card,
-  .bento-card,
-  .post-contents,
-  .tournament-card,
-  .event-winner-card {
-    animation: none;
-    transition: none;
   }
 }

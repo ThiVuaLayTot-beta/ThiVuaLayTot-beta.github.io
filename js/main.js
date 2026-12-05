@@ -799,8 +799,6 @@ const POINTER_CARD_SELECTOR = [
     ".contact-card", ".contact-method", ".contact-donation", ".video-card", ".card-list .card",
     ".about-card", ".tournament-card", ".event-winner-card"
 ].join(", ");
-const SUBPAGE_REVEAL_SELECTOR = ".list-item-people, .category-card, .social-card, .social-card-group, .social-link-item, .contact-card, .contact-method, .contact-donation, .video-card, .card-list .card, .about-card, .tournament-card, .event-winner-card";
-const REVEAL_VISIBLE_THRESHOLD = 0.1;
 
 /* One pointer listener updates all hovered cards in a single animation frame. */
 function initializePointerGlow() {
@@ -835,13 +833,6 @@ function initializeCardEffects() {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     if (!reduceMotion && finePointer) initializePointerGlow();
-
-    const revealTargets = new Set([
-        ...document.querySelectorAll(".reveal-on-scroll,[data-reveal]"),
-        ...document.querySelectorAll(SUBPAGE_REVEAL_SELECTOR)
-    ]);
-    if (reduceMotion) revealTargets.forEach((element) => element.classList.add("is-visible"));
-    else revealWhenVisible(Array.from(revealTargets), REVEAL_VISIBLE_THRESHOLD);
 }
 
 onReady(() => {
