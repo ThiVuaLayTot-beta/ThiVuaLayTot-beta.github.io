@@ -68,6 +68,9 @@ schedule_css: /css/schedule.css
                         <i class="bx bx-git-commit" aria-hidden="true"></i><span>Timeline</span>
                     </button>
                 </div>
+                <button type="button" id="schedule-all-months" class="schedule-all-months-btn" aria-pressed="false" hidden>
+                    <i class="bx bx-calendar-range" aria-hidden="true"></i><span>Toàn bộ tháng</span>
+                </button>
             </div>
 
         </div>
