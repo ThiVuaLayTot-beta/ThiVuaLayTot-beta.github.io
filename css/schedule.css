@@ -1541,3 +1541,19 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
 @media (prefers-reduced-motion: reduce) {
     .schedule-all-months-btn { transition: none; }
 }
+
+.schedule-view-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 9px;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+@media (max-width: 768px) {
+    .schedule-view-controls { justify-content: flex-end; }
+}
+@media (max-width: 380px) {
+    .schedule-view-controls { gap: 7px; }
+    .schedule-all-months-btn { font-size: .76rem; }
+}
