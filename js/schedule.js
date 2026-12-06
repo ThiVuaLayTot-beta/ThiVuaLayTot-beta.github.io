@@ -605,9 +605,8 @@ function updateFilterControls(filters) {
 
 function updateResultsSummary(monthCount, carryOverCount) {
     if (!DOM.resultsSummary || STATE.displayYear === undefined) return;
-    const monthLabel = `${CONFIG.MONTH_NAMES[STATE.displayMonth]}/${STATE.displayYear}`;
-    const extra = carryOverCount ? `, cùng ${carryOverCount} giải đang diễn ra từ trước` : '';
-    setText(DOM.resultsSummary, `Đang hiển thị ${monthCount} sự kiện trong ${monthLabel}${extra}.`);
+    const carryOver = carryOverCount ? ` · ${carryOverCount} đang diễn ra từ trước` : '';
+    setText(DOM.resultsSummary, `${monthCount} giải trong tháng${carryOver}`);
 }
 
 function applyFilters() {
@@ -1459,10 +1458,15 @@ function parseLastUpdated(data) {
 
 function setLastUpdated(data) {
     if (!DOM.lastUpdated) return;
-    DOM.lastUpdated.textContent = parseLastUpdated(data).toLocaleString('vi-VN', {
-        year: 'numeric', month: 'long', day: 'numeric',
-        hour: '2-digit', minute: '2-digit', second: '2-digit'
+    const updatedAt = parseLastUpdated(data);
+    const date = updatedAt.toLocaleDateString('vi-VN', {
+        day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh'
     });
+    const time = updatedAt.toLocaleTimeString('vi-VN', {
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Ho_Chi_Minh'
+    });
+    DOM.lastUpdated.textContent = `${date} · ${time}`;
+    if (DOM.lastUpdated instanceof HTMLTimeElement) DOM.lastUpdated.dateTime = updatedAt.toISOString();
 }
 
 function setScheduleState(state) {
@@ -1603,7 +1607,7 @@ async function loadTournaments() {
             }
 
             const isFresh = Date.now() - cached.savedAt <= SCHEDULE_CACHE_TTL_MS;
-            if (!isFresh && DOM.lastUpdated) DOM.lastUpdated.textContent += ' · đang dùng dữ liệu lưu tạm';
+            if (!isFresh && DOM.lastUpdated) DOM.lastUpdated.textContent += ' · bản lưu';
             // Vẽ ngay từ cache, làm mới nguồn ở nền.
             void refreshScheduleData({ background: true });
             return;

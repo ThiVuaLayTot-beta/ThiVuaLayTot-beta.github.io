@@ -141,13 +141,24 @@ schedule_css: /css/schedule.css
             </table>
         </div>
         <div id="timeline-wrapper" style="display: none;"><div id="timeline-container" class="schedule-timeline-wrap"></div></div>
-        <p class="schedule-updated schedule-results-updated">
-            <i class="bx bx-refresh" aria-hidden="true"></i>
-           <span id="schedule-results-summary" class="schedule-results-summary" aria-live="polite"></span> <span class="schedule-updated-sep">·</span> Cập nhật dữ liệu lần cuối: <strong id="last-updated">Đang tải…</strong>
-            <span class="schedule-updated-separator">·</span>
-            Có thắc mắc? Trao đổi trên <a href="https://chess.com/clubs/forum/view/lich-su-kien-hang-thang-clb-tvlt?clubId=325849&quote_id=125015758&page=1#comment_box" target="_blank" rel="noopener noreferrer">forum</a>
-            hoặc liên hệ <a href="/leaders#admin3">M-DinhHoangViet</a>.
-        </p>
+        <div class="schedule-updated schedule-results-updated" aria-label="Thông tin cập nhật lịch">
+            <div class="schedule-results-meta">
+                <span id="schedule-results-summary" class="schedule-results-summary" role="status" aria-live="polite" aria-atomic="true"></span>
+                <span class="schedule-results-updated-time">
+                    <i class="bx bx-refresh" aria-hidden="true"></i>
+                    <span>Cập nhật</span>
+                    <time id="last-updated">Đang tải…</time>
+                </span>
+            </div>
+            <div class="schedule-results-links" role="group" aria-label="Liên kết hỗ trợ">
+                <a href="https://chess.com/clubs/forum/view/lich-su-kien-hang-thang-clb-tvlt?clubId=325849&quote_id=125015758&page=1#comment_box" target="_blank" rel="noopener noreferrer" aria-label="Mở diễn đàn góp ý">
+                    <i class="bx bx-message-square-dots" aria-hidden="true"></i><span>Diễn đàn</span>
+                </a>
+                <a href="/leaders#admin3" title="Liên hệ quản trị viên">
+                    <i class="bx bx-support" aria-hidden="true"></i><span>Hỗ trợ</span>
+                </a>
+            </div>
+        </div>
         <div id="error" style="display: none;" role="alert"></div>
         <div id="empty" style="display: none;" class="empty-message">
             <i class="bx bx-calendar" aria-hidden="true" style="color: #00f2ff; font-size: 2em; margin-bottom: 10px;"></i>
