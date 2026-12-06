@@ -128,6 +128,7 @@ const DOM = {};
 const STATE = {
     tournaments: [],
     currentView: 'calendar',
+    showAllMonths: false,
     displayYear: undefined,
     displayMonth: undefined,
     initialMonth: null,
@@ -152,6 +153,8 @@ function cacheDOMElements() {
         lastUpdated: byId('last-updated'),
         statusFilters: byId('schedule-status-filters'),
         viewSwitcherContainer: byId('view-switcher-container'),
+        allMonthsButton: byId('schedule-all-months'),
+        monthNavWrapper: document.querySelector('.month-nav-wrapper'),
         scheduleFilters: byId('schedule-filters'),
         calendarWrapper: byId('calendar-wrapper'),
         timelineWrapper: byId('timeline-wrapper'),
@@ -605,10 +608,12 @@ function updateFilterControls(filters) {
 
 
 
-function updateResultsSummary(monthCount, carryOverCount) {
+function updateResultsSummary(monthCount, carryOverCount, allMonths = false) {
     if (!DOM.resultsSummary || STATE.displayYear === undefined) return;
     const carryOver = carryOverCount ? ` · ${carryOverCount} tiếp diễn` : '';
-    setText(DOM.resultsSummary, `${monthCount} giải trong tháng${carryOver}`);
+    setText(DOM.resultsSummary, allMonths
+        ? `${monthCount} giải · tất cả tháng`
+        : `${monthCount} giải trong tháng${carryOver}`);
 }
 
 function applyFilters() {
@@ -1018,20 +1023,29 @@ function renderActiveView(filters = readFilters()) {
         .filter(({ _startDateParts: { year, month } }) => year === STATE.displayYear && month === STATE.displayMonth)
         .sort(byStartTime);
     const isTimeline = STATE.currentView === 'timeline';
-    const carryOverEvents = isTimeline ? getCarryOverEvents(visibleEvents) : [];
+    const allMonthsTimeline = isTimeline && STATE.showAllMonths;
+    const timelineEvents = allMonthsTimeline ? visibleEvents.sort(byStartTime) : monthEvents;
+    const carryOverEvents = isTimeline && !allMonthsTimeline ? getCarryOverEvents(visibleEvents) : [];
 
     updateFilterControls(filters);
-    updateResultsSummary(monthEvents.length, carryOverEvents.length);
-
+    updateResultsSummary(allMonthsTimeline ? timelineEvents.length : monthEvents.length, carryOverEvents.length, allMonthsTimeline);
+    if (DOM.allMonthsButton) {
+        DOM.allMonthsButton.hidden = !isTimeline;
+        DOM.allMonthsButton.setAttribute('aria-pressed', String(STATE.showAllMonths));
+        setText(DOM.allMonthsButton.querySelector('span'), STATE.showAllMonths ? 'Theo tháng' : 'Toàn bộ tháng');
+    }
+    setDisplay(DOM.monthNavWrapper, allMonthsTimeline ? 'none' : 'flex');
     setDisplay(DOM.calendarWrapper, isTimeline ? 'none' : 'block');
     setDisplay(DOM.timelineWrapper, isTimeline ? 'block' : 'none');
-    if (isTimeline) renderTimeline(monthEvents, carryOverEvents);
+    if (isTimeline) renderTimeline(timelineEvents, carryOverEvents);
     else renderCalendar(groupEventsByDay(visibleEvents));
 
-    if (monthEvents.length || carryOverEvents.length) {
+    if (timelineEvents.length || monthEvents.length || carryOverEvents.length) {
         setDisplay(DOM.emptyState, 'none');
     } else if (DOM.emptyState) {
-        setText(DOM.emptyState.querySelector('p'), 'Không có sự kiện nào khớp với các bộ lọc trong tháng này.');
+        setText(DOM.emptyState.querySelector('p'), allMonthsTimeline
+            ? 'Không có sự kiện nào khớp với các bộ lọc trong toàn bộ dữ liệu.'
+            : 'Không có sự kiện nào khớp với các bộ lọc trong tháng này.');
         setDisplay(DOM.emptyState, 'block');
     }
 }
@@ -1051,6 +1065,7 @@ function changeMonth(offset) {
 
 function switchView(view) {
     if (view !== 'calendar' && view !== 'timeline') return;
+    if (view !== 'timeline') STATE.showAllMonths = false;
     STATE.currentView = view;
     updateViewSwitcherButtons();
     renderActiveView();
@@ -1408,7 +1423,9 @@ function renderTimeline(events, carryOverEvents) {
 
     const list = document.createElement('ol');
     list.className = 'schedule-timeline';
-    list.setAttribute('aria-label', `Timeline sự kiện ${CONFIG.MONTH_NAMES[STATE.displayMonth]}/${STATE.displayYear}`);
+    list.setAttribute('aria-label', STATE.showAllMonths
+        ? 'Timeline sự kiện của tất cả các tháng'
+        : `Timeline sự kiện ${CONFIG.MONTH_NAMES[STATE.displayMonth]}/${STATE.displayYear}`);
     if (carryOverEvents.length) {
         list.appendChild(createTimelineDay({ events: carryOverEvents, carryOver: true, today, todayKey }));
     }
@@ -1661,6 +1678,11 @@ function initializeEventListeners() {
     DOM.nextMonthButton?.addEventListener('click', () => changeMonth(1));
     DOM.calendarViewButton?.addEventListener('click', () => switchView('calendar'));
     DOM.timelineViewButton?.addEventListener('click', () => switchView('timeline'));
+    DOM.allMonthsButton?.addEventListener('click', () => {
+        if (STATE.currentView !== 'timeline') return;
+        STATE.showAllMonths = !STATE.showAllMonths;
+        renderActiveView();
+    });
     DOM.modalCloseButton?.addEventListener('click', closeModal);
     if (DOM.statusFilters instanceof HTMLSelectElement) {
         DOM.statusFilters.addEventListener('change', () => setStatusFilter(DOM.statusFilters.value));
