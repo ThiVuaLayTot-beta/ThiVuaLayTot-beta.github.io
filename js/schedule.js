@@ -1034,7 +1034,7 @@ function renderActiveView(filters = readFilters()) {
         DOM.allMonthsButton.setAttribute('aria-pressed', String(STATE.showAllMonths));
         setText(DOM.allMonthsButton.querySelector('span'), STATE.showAllMonths ? 'Theo tháng' : 'Toàn bộ tháng');
     }
-    setDisplay(DOM.monthNavWrapper, allMonthsTimeline ? 'none' : 'flex');
+    setDisplay(DOM.monthNavWrapper, allMonthsTimeline ? 'none' : '');
     setDisplay(DOM.calendarWrapper, isTimeline ? 'none' : 'block');
     setDisplay(DOM.timelineWrapper, isTimeline ? 'block' : 'none');
     if (isTimeline) renderTimeline(timelineEvents, carryOverEvents);
