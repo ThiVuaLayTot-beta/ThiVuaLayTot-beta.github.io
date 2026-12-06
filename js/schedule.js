@@ -605,6 +605,12 @@ function updateFilterControls(filters) {
 
 
 
+function updateResultsSummary(monthCount, carryOverCount) {
+    if (!DOM.resultsSummary || STATE.displayYear === undefined) return;
+    const carryOver = carryOverCount ? ` · ${carryOverCount} tiếp diễn` : '';
+    setText(DOM.resultsSummary, `${monthCount} giải trong tháng${carryOver}`);
+}
+
 function applyFilters() {
     const filters = readFilters();
     saveFiltersToURL(filters);
@@ -1455,7 +1461,9 @@ function parseLastUpdated(data) {
 function setLastUpdated(data) {
     if (!DOM.lastUpdated) return;
     const updatedAt = parseLastUpdated(data);
-    
+    const date = updatedAt.toLocaleDateString('vi-VN', {
+        day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Asia/Ho_Chi_Minh'
+    });
     const time = updatedAt.toLocaleTimeString('vi-VN', {
         hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Ho_Chi_Minh'
     });
