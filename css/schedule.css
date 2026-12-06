@@ -1509,39 +1509,6 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
     .schedule-results-links a:hover { transform: none; }
 }
 
-.schedule-all-months-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-height: 38px;
-    padding: 0 13px;
-    border: 1px solid rgba(125, 211, 252, .42);
-    border-radius: 10px;
-    background: rgba(56, 189, 248, .1);
-    color: #dff4ff;
-    font: inherit;
-    font-size: .82rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: border-color .18s ease, background .18s ease, color .18s ease;
-}
-.schedule-all-months-btn:hover,
-.schedule-all-months-btn[aria-pressed="true"] {
-    border-color: #7dd3fc;
-    background: rgba(56, 189, 248, .2);
-    color: #fff;
-}
-.schedule-all-months-btn:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; }
-.schedule-all-months-btn[hidden] { display: none; }
-
-@media (max-width: 700px) {
-    .schedule-all-months-btn { min-height: 36px; padding: 0 10px; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .schedule-all-months-btn { transition: none; }
-}
-
 .schedule-view-controls {
     display: flex;
     align-items: center;
@@ -1555,7 +1522,6 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
 }
 @media (max-width: 380px) {
     .schedule-view-controls { gap: 7px; }
-    .schedule-all-months-btn { font-size: .76rem; }
 }
 
 
@@ -1569,4 +1535,46 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
     border-color: rgba(148, 163, 184, .24);
     box-shadow: none;
     opacity: .58;
+}
+
+
+.schedule-select-divider {
+    height: 1px;
+    margin: 7px 4px 5px;
+    background: rgba(125, 211, 252, .18);
+}
+.schedule-select-section-label {
+    padding: 4px 12px 5px;
+    color: #7893ad;
+    font-size: .66rem;
+    font-weight: 800;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    pointer-events: none;
+}
+.schedule-select-menu .schedule-select-scope-option {
+    display: grid;
+    justify-content: stretch;
+    gap: 2px;
+    min-height: 49px;
+    padding: 7px 12px;
+    text-align: left;
+}
+.schedule-select-scope-option span {
+    color: inherit;
+    font-size: .86rem;
+    font-weight: 750;
+}
+.schedule-select-scope-option small {
+    color: #8ca7c0;
+    font-size: .7rem;
+    font-weight: 500;
+    line-height: 1.25;
+}
+.schedule-select-scope-option[aria-selected="true"] small {
+    color: rgba(239, 248, 255, .78);
+}
+.schedule-select-menu .schedule-select-scope-option:focus-visible {
+    outline: 3px solid var(--accent-ice);
+    outline-offset: -3px;
 }
