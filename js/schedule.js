@@ -771,7 +771,8 @@ function createEventIcon(tournament) {
         status === STATUS.TENTATIVE && 'tentative',
         status === STATUS.UPCOMING && 'upcoming',
         status === STATUS.ONGOING && 'ongoing',
-        tournament._isPrize && 'has-prize'
+        tournament._isPrize && 'has-prize',
+        ['Đặc biệt', 'Đặc biệt+Có thưởng'].includes(tournament._prizeCategory) && 'is-special'
     ].filter(Boolean).join(' ');
 
     const spokenTime = tournament.hasStartTime ? ` lúc ${padZero(parts.hours)} giờ ${padZero(parts.minutes)}` : '';
