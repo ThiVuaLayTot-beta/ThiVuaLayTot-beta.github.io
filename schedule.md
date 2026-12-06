@@ -60,6 +60,7 @@ schedule_css: /css/schedule.css
                         <i class="bx bx-chevron-right" aria-hidden="true"></i>
                     </button>
                 </div>
+                <div class="schedule-view-controls">
                 <div id="view-switcher-container" class="segmented-control" style="display: none;" role="group" aria-label="Kiểu hiển thị">
                     <button type="button" id="btn-view-calendar" class="segment-btn" title="Xem dạng lịch" aria-pressed="false">
                         <i class="bx bx-calendar" aria-hidden="true"></i><span>Lịch</span>
@@ -71,6 +72,7 @@ schedule_css: /css/schedule.css
                 <button type="button" id="schedule-all-months" class="schedule-all-months-btn" aria-pressed="false" hidden>
                     <i class="bx bx-calendar-range" aria-hidden="true"></i><span>Toàn bộ tháng</span>
                 </button>
+                </div>
             </div>
 
         </div>
