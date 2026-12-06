@@ -1557,3 +1557,16 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
     .schedule-view-controls { gap: 7px; }
     .schedule-all-months-btn { font-size: .76rem; }
 }
+
+
+#modal-join {
+    border: 1px solid rgba(125, 211, 252, .62);
+    box-shadow: 0 4px 14px rgba(56, 189, 248, .18), inset 0 1px rgba(255, 255, 255, .08);
+}
+#modal-join:hover { border-color: #7dd3fc; }
+#modal-join:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; }
+#modal-join[aria-disabled="true"] {
+    border-color: rgba(148, 163, 184, .24);
+    box-shadow: none;
+    opacity: .58;
+}
