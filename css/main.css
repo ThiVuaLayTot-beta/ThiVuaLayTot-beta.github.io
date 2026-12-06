@@ -1699,3 +1699,9 @@ button:disabled, input:disabled, select:disabled, textarea:disabled, .btn:disabl
     min-height: 44px;
   }
 }
+
+
+/* Keep the modal join action visibly outlined. */
+#modal-join {
+  border: 1px solid var(--cyan-400, #38bdf8);
+}
