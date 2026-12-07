@@ -12,7 +12,7 @@ const {
     escapeHTML, safeHttpUrl, iconHTML, getRankBadge, formatAccountBadge, formatTimeControl,
     formatTimestamp, calculateDuration, parseTimeControl, formatTournamentType,
     createCache, createRequestManager, fetchFinalPoints, createAvatarLoader, createModalManager,
-    parseTournamentEntry, profileUrl, resolveSiteUrl, createLichessClient
+    parseTournamentEntry, profileUrl, resolveSiteUrl, createLichessClient, LICHESS_URL
 } = common;
 
 const COLUMN_COUNT = 4 + TOP_PLAYERS;
