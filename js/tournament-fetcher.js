@@ -233,8 +233,9 @@ function renderPlayerCell(username, points, tour, rank) {
         </td>`;
 }
 
-const PLATFORM_TAGS = Object.freeze({
-    lichess: '<span class="platform-tag platform-tag--lichess">Lichess</span>'
+const PLATFORM_ICONS = Object.freeze({
+    chesscom: '<span class="platform-icon platform-icon--chesscom" aria-hidden="true" title="Chess.com">♟</span>',
+    lichess: '<span class="platform-icon platform-icon--lichess" aria-hidden="true" title="Lichess">♞</span>'
 });
 
 function renderTournamentCells(id, data, meta, topPlayers, provider = 'chesscom') {
@@ -257,7 +258,7 @@ function renderTournamentCells(id, data, meta, topPlayers, provider = 'chesscom'
         ? `${LICHESS_URL}/${isArena ? 'tournament' : 'swiss'}/${encodeURIComponent(id)}`
         : `${CHESS_COM_URL}/tournament/${encodeURIComponent(id)}`;
     const tournamentUrl = escapeHTML(safeHttpUrl(data.url, fallbackUrl));
-    let html = `<td><a href="${tournamentUrl}" target="_blank" rel="noopener noreferrer">${escapeHTML(tour.tourName)}</a>${PLATFORM_TAGS[provider] || ''}</td>
+    let html = `<td><a class="tournament-name-link" href="${tournamentUrl}" target="_blank" rel="noopener noreferrer">${escapeHTML(tour.tourName)}&nbsp;${PLATFORM_ICONS[provider] || ''}</a></td>
                     <td>${formatTimestamp(meta.startTime)}</td>
                     <td><span class="tournament-format-tc">${formatTimeControl(meta.timeControl, meta.timeClass)}</span>${formatVariantLink(meta.variant, meta.setup)}${formatTournamentType(meta.rounds, duration, true, isArena)}</td>
                     <td class="players-count">${meta.playersCount}</td>`;
