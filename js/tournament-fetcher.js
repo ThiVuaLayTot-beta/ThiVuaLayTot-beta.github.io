@@ -11,7 +11,8 @@ const {
     CHESS_COM_URL, CHESS_COM_API, GIST_BASE, DEFAULT_AVATAR, TOP_PLAYERS, TTL, VARIANTS,
     escapeHTML, safeHttpUrl, iconHTML, getRankBadge, formatAccountBadge, formatTimeControl,
     formatTimestamp, calculateDuration, parseTimeControl, formatTournamentType,
-    createCache, createRequestManager, fetchFinalPoints, createAvatarLoader, createModalManager
+    createCache, createRequestManager, fetchFinalPoints, createAvatarLoader, createModalManager,
+    parseTournamentEntry, profileUrl, resolveSiteUrl, createLichessClient
 } = common;
 
 const COLUMN_COUNT = 4 + TOP_PLAYERS;
@@ -36,12 +37,13 @@ const SKELETON_ROW_HTML = `
 
 const cache = createCache('tvlt_');
 const requests = createRequestManager();
+const lichess = createLichessClient({ cache });
 const modal = createModalManager();
 
 const playerStore = new Map();
 
-function getPlayerEntry(username) {
-    const key = username.toLowerCase();
+function getPlayerEntry(provider, username) {
+    const key = `${provider}:${username.toLowerCase()}`;
     let entry = playerStore.get(key);
     if (!entry) {
         entry = { avatar: DEFAULT_AVATAR, status: 'N/A', breakdown: [], tourIds: new Set() };
@@ -50,21 +52,21 @@ function getPlayerEntry(username) {
     return entry;
 }
 
-function addPlayerResult(username, result) {
-    const entry = getPlayerEntry(username);
+function addPlayerResult(provider, username, result) {
+    const entry = getPlayerEntry(provider, username);
     if (entry.tourIds.has(result.tourId)) return;
     entry.tourIds.add(result.tourId);
     entry.breakdown.push(result);
 }
 
-function setPlayerProfile(username, avatar, status) {
-    const entry = getPlayerEntry(username);
+function setPlayerProfile(provider, username, avatar, status) {
+    const entry = getPlayerEntry(provider, username);
     entry.avatar = avatar || entry.avatar;
     entry.status = status || entry.status;
 }
 
-function showPlayerModal(username) {
-    const entry = playerStore.get(username.toLowerCase());
+function showPlayerModal(username, provider = 'chesscom') {
+    const entry = playerStore.get(`${provider}:${username.toLowerCase()}`);
     if (!entry) {
         modal.show(username, `<div class="calendar-wrapper" style="padding: 20px;">
                     <div style="text-align: center;">
@@ -76,12 +78,12 @@ function showPlayerModal(username) {
 
     const safeUsername = escapeHTML(username);
     const safeAvatar = escapeHTML(safeHttpUrl(entry.avatar, DEFAULT_AVATAR));
-    const profileUrl = `${CHESS_COM_URL}/member/${encodeURIComponent(username)}`;
+    const memberUrl = profileUrl(provider, username);
     const badgeHTML = formatAccountBadge(entry.status);
 
     const rows = entry.breakdown.map(item => {
         const variant = VARIANTS[item.variant?.toLowerCase()] || {};
-        const variantIcon = variant.icon ? iconHTML(CHESS_COM_URL + variant.icon) : '';
+        const variantIcon = variant.icon ? iconHTML(resolveSiteUrl(variant.icon)) : '';
         const variantName = variant.name || item.variant || 'N/A';
         return `<tr>
                     <td>
@@ -109,7 +111,7 @@ function showPlayerModal(username) {
     const html = `<div class="calendar-wrapper">
                 <div style="text-align: center; margin-bottom: 20px;">
                     <img src="${safeAvatar}" style="width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px; border: 2px solid var(--cyan-300);" alt="${safeUsername}">
-                    <h3 style="margin: 10px 0 5px 0;"><a href="${profileUrl}" target="_blank" rel="noopener noreferrer">${safeUsername}</a></h3>
+                    <h3 style="margin: 10px 0 5px 0;"><a href="${memberUrl}" target="_blank" rel="noopener noreferrer">${safeUsername}</a></h3>
                     ${badgeHTML ? `<div style="margin-top: 5px;">${badgeHTML}</div>` : ''}
                 </div>
 
@@ -148,7 +150,9 @@ async function getTournament(id) {
     return data;
 }
 
-async function getPlayerProfile(username) {
+async function getPlayerProfile(username, provider = 'chesscom') {
+    if (provider === 'lichess') return lichess.getProfile(username);
+
     const key = `p_${username}`;
     const cached = cache.get(key);
     if (cached) return cached;
@@ -194,31 +198,31 @@ function pickTopPlayers(data, pointsMap) {
 
 function formatVariantLink(variant, setup) {
     const config = VARIANTS[variant.toLowerCase()] || { name: variant, url: '/terms', icon: '/bundles/web/images/icons/smileys/2x/board.png' };
-    const icon = iconHTML(CHESS_COM_URL + config.icon);
+    const icon = iconHTML(resolveSiteUrl(config.icon));
     if (setup) {
         return `<br><a href="#" class="custom-variant-link" data-setup="${escapeHTML(setup)}">${escapeHTML(config.name)} ${icon}</a><br>`;
     }
-    return `<br><a href="${escapeHTML(safeHttpUrl(CHESS_COM_URL + config.url))}" target="_blank" rel="noopener noreferrer">${escapeHTML(config.name)} ${icon}</a><br>`;
+    return `<br><a href="${escapeHTML(safeHttpUrl(resolveSiteUrl(config.url)))}" target="_blank" rel="noopener noreferrer">${escapeHTML(config.name)} ${icon}</a><br>`;
 }
 
 function renderPlayerCell(username, points, tour, rank) {
     if (!username) return '<td style="color:var(--primary-warning)">Giải chưa kết thúc!</td>';
 
-    const displayName = SPECIAL_PLAYERS.get(username.toLowerCase()) || username;
-    // Lưu thành tích ngay; hồ sơ/avatar chỉ được tải sau khi dòng đã hiển thị.
-    addPlayerResult(displayName, { ...tour, points, rank: rank || 0 });
+    const provider = tour.provider;
+    const displayName = provider === 'chesscom' ? SPECIAL_PLAYERS.get(username.toLowerCase()) || username : username;
+    addPlayerResult(provider, displayName, { ...tour, points, rank: rank || 0 });
 
     const safeUsername = escapeHTML(displayName);
-    const profileUrl = `${CHESS_COM_URL}/member/${encodeURIComponent(displayName)}`;
+    const memberUrl = profileUrl(provider, displayName);
 
-    return `<td class="player-cell clickable-player" data-username="${safeUsername}" data-player-username="${safeUsername}" data-points="${escapeHTML(points)}" style="cursor: pointer;">
+    return `<td class="player-cell clickable-player" data-username="${safeUsername}" data-player-username="${safeUsername}" data-provider="${provider}" data-points="${escapeHTML(points)}" style="cursor: pointer;">
             <div class="post-user-component">
                 <div class="cc-avatar-component post-user-avatar">
                     <img class="cc-avatar-img" src="${DEFAULT_AVATAR}" loading="lazy" height="50" width="50" alt="${safeUsername}">
                 </div>
                 <div class="post-user-details">
                     <div class="user-tagline-component">
-                        <a class="user-username-component user-tagline-username" href="${profileUrl}" target="_blank" rel="noopener noreferrer">${safeUsername}</a>
+                        <a class="user-username-component user-tagline-username" href="${memberUrl}" target="_blank" rel="noopener noreferrer">${safeUsername}</a>
                     </div>
                     <div class="post-user-status">
                         <span class="score-display" style="font-weight: bold;">${escapeHTML(points)} ĐIỂM</span>
@@ -229,24 +233,33 @@ function renderPlayerCell(username, points, tour, rank) {
         </td>`;
 }
 
-function renderTournamentCells(id, data, meta, topPlayers) {
-    const duration = meta.rounds === 1 ? calculateDuration(meta.startTime, meta.endTime) : '';
+const PLATFORM_TAGS = Object.freeze({
+    lichess: '<span class="platform-tag platform-tag--lichess">Lichess</span>'
+});
+
+function renderTournamentCells(id, data, meta, topPlayers, provider = 'chesscom') {
+    const isArena = meta.arena ?? meta.rounds === 1;
+    const duration = isArena ? calculateDuration(meta.startTime, meta.endTime) : '';
     const tour = {
+        provider,
         tourId: id,
         tourName: data.name || 'Unknown',
-        url: data.url || `${CHESS_COM_URL}/tournament/${id}`,
+        url: data.url || (provider === 'lichess' ? `${LICHESS_URL}/${meta.arena ? 'tournament' : 'swiss'}/${id}` : `${CHESS_COM_URL}/tournament/${id}`),
         variant: meta.variant,
         timeControl: meta.timeControl,
         timeClass: meta.timeClass,
         playersCount: meta.playersCount,
         startTime: meta.startTime,
-        format: meta.rounds === 1 ? `Đấu trường Arena ${duration}` : `Hệ Thụy Sĩ ${meta.rounds} vòng`
+        format: isArena ? `Đấu trường Arena ${duration}` : `Hệ Thụy Sĩ ${meta.rounds} vòng`
     };
 
-    const tournamentUrl = escapeHTML(safeHttpUrl(data.url, `${CHESS_COM_URL}/tournament/${encodeURIComponent(id)}`));
-    let html = `<td><a href="${tournamentUrl}" target="_blank" rel="noopener noreferrer">${escapeHTML(tour.tourName)}</a></td>
+    const fallbackUrl = provider === 'lichess'
+        ? `${LICHESS_URL}/${isArena ? 'tournament' : 'swiss'}/${encodeURIComponent(id)}`
+        : `${CHESS_COM_URL}/tournament/${encodeURIComponent(id)}`;
+    const tournamentUrl = escapeHTML(safeHttpUrl(data.url, fallbackUrl));
+    let html = `<td><a href="${tournamentUrl}" target="_blank" rel="noopener noreferrer">${escapeHTML(tour.tourName)}</a>${PLATFORM_TAGS[provider] || ''}</td>
                     <td>${formatTimestamp(meta.startTime)}</td>
-                    <td><span class="tournament-format-tc">${formatTimeControl(meta.timeControl, meta.timeClass)}</span>${formatVariantLink(meta.variant, meta.setup)}${formatTournamentType(meta.rounds, duration, true)}</td>
+                    <td><span class="tournament-format-tc">${formatTimeControl(meta.timeControl, meta.timeClass)}</span>${formatVariantLink(meta.variant, meta.setup)}${formatTournamentType(meta.rounds, duration, true, isArena)}</td>
                     <td class="players-count">${meta.playersCount}</td>`;
 
     for (let rank = 0; rank < TOP_PLAYERS; rank++) {
@@ -269,9 +282,9 @@ function createSkeletonRows(count) {
     return { rows, fragment };
 }
 
-function markRowFailed(row, id) {
+function markRowFailed(row, label, reason = `Không thể tải giải đấu ${label}.`) {
     row.className = 'results-row-error';
-    row.innerHTML = `<td colspan="${COLUMN_COUNT}" class="table-empty-state">Không thể tải giải đấu ${escapeHTML(id)}.</td>`;
+    row.innerHTML = `<td colspan="${COLUMN_COUNT}" class="table-empty-state">${escapeHTML(reason)}</td>`;
 }
 
 const searchTable = () => window.searchTable?.();
@@ -283,8 +296,8 @@ async function init(type = 'tvlt', containerId = 'tournament-table') {
     container.innerHTML = '<div class="loading">Đang xử lý dữ liệu...</div>';
 
     const text = await requests.fetch(`${GIST_BASE}/${type}.txt`, false);
-    const ids = text ? text.split('\n').map(id => id.trim()).filter(Boolean) : [];
-    if (!ids.length) {
+    const entries = text ? text.split('\n').map(parseTournamentEntry).filter(Boolean) : [];
+    if (!entries.length) {
         container.innerHTML = '<div class="error">Không tìm thấy giải đấu.</div>';
         return;
     }
@@ -294,7 +307,7 @@ async function init(type = 'tvlt', containerId = 'tournament-table') {
 
     const tbody = document.getElementById('tournament-tbody');
     const currentTournament = document.getElementById('current-tournament');
-    const { rows: placeholders, fragment } = createSkeletonRows(ids.length);
+    const { rows: placeholders, fragment } = createSkeletonRows(entries.length);
     tbody.appendChild(fragment);
 
     // Gắn tương tác trước khi có dòng đầu tiên để kết quả đến sớm dùng được ngay.
@@ -302,7 +315,7 @@ async function init(type = 'tvlt', containerId = 'tournament-table') {
     tbody.addEventListener('click', event => {
         const playerCell = event.target.closest('.clickable-player');
         if (playerCell) {
-            showPlayerModal(playerCell.dataset.username);
+            showPlayerModal(playerCell.dataset.username, playerCell.dataset.provider);
             return;
         }
         const variantLink = event.target.closest('.custom-variant-link');
@@ -312,11 +325,13 @@ async function init(type = 'tvlt', containerId = 'tournament-table') {
         }
     });
 
-    const loadAvatars = createAvatarLoader(getPlayerProfile, ({ username, avatar, status }) => {
-        setPlayerProfile(username, avatar, status);
+    const loadAvatars = createAvatarLoader(getPlayerProfile, ({ username, provider, avatar, status }) => {
+        setPlayerProfile(provider, username, avatar, status);
     });
 
-    const metadataResults = await Promise.allSettled(ids.map(id => getTournament(id)));
+    const indexed = entries.map((entry, index) => ({ entry, index }));
+    const chessComItems = indexed.filter(({ entry }) => entry.provider === 'chesscom');
+    const lichessItems = indexed.filter(({ entry }) => entry.provider === 'lichess');
 
     // Dòng nào chưa biết khoá thì có vị trí dự phòng ở cuối.
     placeholders.forEach(row => {
@@ -324,12 +339,18 @@ async function init(type = 'tvlt', containerId = 'tournament-table') {
         row.setAttribute('data-players-count', '0');
         row.setAttribute('data-tours-count', '0');
     });
+    indexed.filter(({ entry }) => entry.provider === 'invalid').forEach(({ entry, index }) => {
+        markRowFailed(placeholders[index], entry.raw, `Dòng không hợp lệ trong gist: ${entry.raw}`);
+    });
+
+    const metadataResults = await Promise.allSettled(chessComItems.map(({ entry }) => getTournament(entry.id)));
 
     const tournaments = [];
-    metadataResults.forEach((result, index) => {
+    metadataResults.forEach((result, position) => {
+        const { entry, index } = chessComItems[position];
         const placeholder = placeholders[index];
         if (result.status !== 'fulfilled' || !result.value) {
-            markRowFailed(placeholder, ids[index]);
+            markRowFailed(placeholder, entry.id);
             return;
         }
 
@@ -340,43 +361,64 @@ async function init(type = 'tvlt', containerId = 'tournament-table') {
         placeholder.setAttribute('data-time-class', meta.timeClass);
         placeholder.setAttribute('data-variant', String(meta.variant).toLowerCase());
         placeholder.setAttribute('data-format', meta.rounds === 1 ? 'arena' : 'swiss');
-        tournaments.push({ id: ids[index], index, data, meta });
+        tournaments.push({ entry, index, data, meta });
     });
 
     // Sắp xếp mọi vị trí một lần khi chúng vẫn còn là dòng giữ chỗ.
     window.sortTournamentRows?.();
     searchTable();
 
-    // Bước 2: mỗi giải độc lập; giải chậm không chặn các giải khác thay dòng của mình.
     let successCount = 0;
-    const processTournament = async ({ id, index, data, meta }) => {
-        try {
-            const pointsMap = await fetchFinalPoints(requests, id, meta.rounds);
-            const row = placeholders[index];
-            row.innerHTML = renderTournamentCells(id, data, meta, pickTopPlayers(data, pointsMap));
-            row.setAttribute('data-start-time', meta.startTime);
-            row.setAttribute('data-players-count', meta.playersCount);
-            row.setAttribute('data-time-class', meta.timeClass);
-            row.setAttribute('data-variant', meta.variant.toLowerCase());
-            row.setAttribute('data-format', meta.rounds === 1 ? 'arena' : 'swiss');
-            row.className = 'results-row-enter';
+    const showRow = (index, entry, data, meta, topPlayers, provider) => {
+        const row = placeholders[index];
+        row.innerHTML = renderTournamentCells(entry.key, data, meta, topPlayers, provider);
+        row.setAttribute('data-start-time', meta.startTime);
+        row.setAttribute('data-players-count', meta.playersCount);
+        row.setAttribute('data-time-class', meta.timeClass);
+        row.setAttribute('data-variant', meta.variant.toLowerCase());
+        row.setAttribute('data-format', (meta.arena ?? meta.rounds === 1) ? 'arena' : 'swiss');
+        row.setAttribute('data-provider', provider);
+        row.className = 'results-row-enter';
 
-            successCount++;
-            if (currentTournament) currentTournament.textContent = `${successCount}/${ids.length}`;
-            searchTable();
-            loadAvatars(row);
+        successCount++;
+        if (currentTournament) currentTournament.textContent = `${successCount}/${entries.length}`;
+        window.sortTournamentRows?.();
+        searchTable();
+        loadAvatars(row);
+    };
+
+    // Bước 2: mỗi giải độc lập; giải chậm không chặn các giải khác thay dòng của mình.
+    const processChessCom = async ({ entry, index, data, meta }) => {
+        try {
+            const pointsMap = await fetchFinalPoints(requests, entry.id, meta.rounds);
+            showRow(index, entry, data, meta, pickTopPlayers(data, pointsMap), 'chesscom');
         } catch (error) {
-            console.error('Error processing tournament:', id, error);
-            markRowFailed(placeholders[index], id);
+            console.error('Error processing tournament:', entry.id, error);
+            markRowFailed(placeholders[index], entry.id);
         }
     };
 
-    await Promise.allSettled(tournaments.map(processTournament));
+    // Lichess giới hạn mỗi lần một request nên tải lần lượt, không chặn các giải chess.com.
+    const processLichess = async ({ entry, index }) => {
+        try {
+            const result = await lichess.loadTournament(entry);
+            if (!result) {
+                markRowFailed(placeholders[index], entry.raw);
+                return;
+            }
+            showRow(index, entry, result.data, result.meta, result.topPlayers, 'lichess');
+        } catch (error) {
+            console.error('Error processing tournament:', entry.raw, error);
+            markRowFailed(placeholders[index], entry.raw);
+        }
+    };
+
+    await Promise.allSettled([...tournaments.map(processChessCom), ...lichessItems.map(processLichess)]);
     searchTable();
 
     const icon = document.getElementById('statusIcon');
     if (icon) {
-        const allLoaded = successCount === ids.length;
+        const allLoaded = successCount === entries.length;
         icon.style.color = allLoaded ? 'var(--primary-success)' : 'var(--color-danger)';
         icon.className = allLoaded ? 'bx bx-check' : 'bx bx-x';
     }

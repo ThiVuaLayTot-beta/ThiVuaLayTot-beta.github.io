@@ -473,6 +473,25 @@
 }
 .user-status-icon--closed { background:rgba(185,28,28,.2); color:#fecaca; border-color:rgba(248,113,113,.34); }
 .user-status-icon--inactive { background:rgba(100,116,139,.16); color:#cbd5e1; border-color:rgba(148,163,184,.24); }
+.platform-tag {
+  display:inline-block;
+  margin-left:6px;
+  padding:1px 8px;
+  border:1px solid rgba(248,250,252,.35);
+  border-radius:999px;
+  background:rgba(248,250,252,.1);
+  color:#f8fafc;
+  font-size:.68rem;
+  font-weight:700;
+  line-height:1.5;
+  vertical-align:middle;
+  white-space:nowrap;
+}
+.platform-tag--lichess {
+  border-color:rgba(163,230,53,.32);
+  background:rgba(101,163,13,.14);
+  color:#d9f99d;
+}
 .score-display {
   display:inline-flex;
   align-items:baseline;
