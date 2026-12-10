@@ -61,9 +61,9 @@ const TIME_ICONS = Object.freeze({
 });
 
 const ACCOUNT_BADGES = Object.freeze({
-    'closed:abuse': { tone: 'closed', icon: 'bx bx-dislike', text: 'Bị khóa: Lạm dụng' },
-    'closed:fair_play_violations': { tone: 'closed', icon: 'bx bx-block', text: 'Bị khóa: Fair Play' },
-    closed: { tone: 'inactive', icon: 'bx bx-no-signal', text: 'Bị khóa' }
+    'closed:abuse': { tone: 'closed', icon: 'bx bx-dislike', text: 'Bị khóa: Vi phạm nguyên tắc cộng đồng' },
+    'closed:fair_play_violations': { tone: 'closed', icon: 'bx bx-block', text: 'Bị khóa: vi phạm quy tắc Fair Play' },
+    closed: { tone: 'inactive', icon: 'bx bx-no-signal', text: 'Tự khóa tài khoản' }
 });
 
 const RANK_BADGES = Object.freeze({
@@ -162,7 +162,7 @@ function parseTimeControl(timeControl) {
 }
 
 function formatTournamentType(rounds, duration, spaced, isArena = rounds === 1) {
-    const gap = spaced ? ' ' : '';
+    const gap = ' ';
     if (isArena) {
         return `<span class="tournament-format-type"><a href="https://support.chess.com/articles/8562889-what-are-arena-tournaments" target="_blank" rel="noopener noreferrer">Đấu trường Arena</a>${gap}<span class="tournament-format-detail">${duration}</span>${gap}<img src="https://chess.com/bundles/web/images/color-icons/arena-club.495ffa75.svg" width="15" height="15" alt="Arena" style="vertical-align:middle"></span>`;
     }

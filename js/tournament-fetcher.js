@@ -234,8 +234,8 @@ function renderPlayerCell(username, points, tour, rank) {
 }
 
 const PLATFORM_ICONS = Object.freeze({
-    chesscom: '<span class="platform-icon platform-icon--chesscom" role="img" aria-label="Chess.com" title="Chess.com">♟</span>',
-    lichess: '<span class="platform-icon platform-icon--lichess" role="img" aria-label="Lichess" title="Lichess">♞</span>'
+    chesscom: '<img class="platform-icon" src="https://chess.com/bundles/web/favicons/favicon.5d6cb047.svg" title="Được tổ chức trên Chess.com"/>',
+    lichess: '<img class="platform-icon" src="https://lichess1.org/assets/______2/flair/img/activity.lichess.webp" title="Được tổ chức trên Lichess"/>'
 });
 
 function renderTournamentCells(id, data, meta, topPlayers, provider = 'chesscom') {
