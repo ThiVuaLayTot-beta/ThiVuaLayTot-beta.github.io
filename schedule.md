@@ -229,11 +229,7 @@ schedule_css: /css/schedule.css
                 </div>
             </div>
         </div>
-        <div class="btn-group">
-            <a id="modal-join" aria-disabled="true" tabindex="-1" class="btn btn-primary"><span class="bx bx-user-plus"></span> Tham gia</a>
-            <a id="modal-rule" href="/events" target="_blank" rel="noopener noreferrer" class="btn btn-secondary"><span class="bx bx-task"></span> Thể lệ</a>
-            <a id="modal-results" href="/events/tournaments" target="_blank" rel="noopener noreferrer" class="btn btn-secondary"><span class="bx bx-trophy"></span> Kết quả</a>
-        </div>
+        <div id="modal-action-buttons" class="btn-group" role="group" aria-label="Liên kết sự kiện" hidden></div>
     </div>
 </div>
 

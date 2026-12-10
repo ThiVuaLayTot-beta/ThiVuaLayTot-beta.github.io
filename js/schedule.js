@@ -8,7 +8,6 @@ const NO_INFO = 'Chưa có thông tin';
 const DEFAULT_LOGO = '/images/tvltlogo.png';
 const DEFAULT_BANNER = '/images/events/dau-truong-thi-vua.svg';
 const FALLBACK_BANNER = 'https://chess.com/bundles/web/images/404-pawn.f17f262c.gif';
-const SUPPORT_URL = 'https://support.chess.com';
 const FORUM_URL = 'https://chess.com/clubs/forum/view/lich-su-kien-hang-thang-clb-tvlt?clubId=325849&quote_id=125015758&page=1#comment_box';
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -187,9 +186,7 @@ function cacheDOMElements() {
         modalLogo: byId('modal-logo'),
         modalLogoLink: byId('modal-logo-link'),
         modalBanner: byId('modal-banner'),
-        modalJoinButton: byId('modal-join'),
-        modalInfoButton: byId('modal-rule'),
-        modalResultsButton: byId('modal-results')
+        modalActionButtons: byId('modal-action-buttons')
     });
     DOM.modalDialog = DOM.eventModal?.querySelector('.cc-modal-dialog') || null;
     DOM.modalCloseButton = DOM.eventModal?.querySelector('.cc-modal-close') || null;
@@ -246,6 +243,32 @@ function setSafeImageSource(image, source, fallback) {
         image.src = fallback;
     };
     image.src = safeUrl(source, fallback);
+}
+
+function getEventActionButtons(record) {
+    return [1, 2, 3].flatMap(index => {
+        const label = String(record?.[`button${index}Label`] ?? '').trim();
+        const url = safeUrl(record?.[`button${index}Link`]);
+        return label && url ? [{ index, label, url }] : [];
+    });
+}
+
+function createEventActionLink(action, { primary = false, className = '' } = {}) {
+    const link = document.createElement('a');
+    link.className = `btn ${primary ? 'btn-primary' : 'btn-secondary'} ${className}`.trim();
+    link.href = action.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.setAttribute('aria-label', action.label);
+
+    const icon = document.createElement('i');
+    icon.className = 'bx bx-link-external';
+    icon.setAttribute('aria-hidden', 'true');
+
+    const label = document.createElement('span');
+    label.textContent = action.label;
+    link.append(icon, label);
+    return link;
 }
 
 const MARKDOWN_LINK = /\[([^\]]+)\]\(([^)]+)\)/g;
@@ -469,6 +492,7 @@ function normalizeTournament(record) {
         eventType: String(record.eventType || '').trim().toLowerCase().replace(/\s+/g, '-') || 'other',
         status: String(record.status || '').trim(),
         organizerLinks: Array.isArray(record.organizerLinks) ? record.organizerLinks : [],
+        actionButtons: getEventActionButtons(record),
         isTentative: record.isTentative === true || record.isTentative === 'true' ||
             record.isTentative === STATUS.TENTATIVE || record.isTentative === 'Tentative',
         prize: record.prize ?? '',
@@ -860,34 +884,12 @@ function bindCalendarEvents() {
     });
 }
 
-function getDefaultResultUrl(type) {
-    return CONFIG.INTERNAL_EVENT_TYPES.has(type)
-        ? `/events/tournaments/${type}`
-        : `https://chess.com/clubs/events/thi-vua-lay-tot-tungjohn-playing-chess?clubId=325849&ref_id=89365835&type=${type}`;
-}
-
 function getModalURLs(tournament) {
     const type = tournament.eventType;
-    const internal = CONFIG.INTERNAL_EVENT_TYPES.has(type);
     return {
-        bannerUrl: tournament.bannerLink || BANNER_MAP[type] || (internal ? '' : FALLBACK_BANNER),
-        newsUrl: tournament.newsLink || INFO_MAP[type] || (internal ? '' : SUPPORT_URL),
-        resultUrl: tournament.resultLink !== undefined ? tournament.resultLink : getDefaultResultUrl(type),
-        rulesPageUrl: INFO_MAP[type] || SUPPORT_URL
+        bannerUrl: tournament.bannerLink || BANNER_MAP[type] || FALLBACK_BANNER,
+        rulesPageUrl: INFO_MAP[type] || '/events'
     };
-}
-
-function setModalJoinLink(joinUrl) {
-    const button = DOM.modalJoinButton;
-    if (joinUrl) {
-        button.href = joinUrl;
-        button.removeAttribute('aria-disabled');
-        button.tabIndex = 0;
-    } else {
-        button.removeAttribute('href');
-        button.setAttribute('aria-disabled', 'true');
-        button.tabIndex = -1;
-    }
 }
 
 function openModal(tournament) {
@@ -901,19 +903,7 @@ function openModal(tournament) {
     const urls = getModalURLs(tournament);
     const tentative = getEventStatus(tournament) === STATUS.TENTATIVE;
     const eventName = tournament.eventName || 'Chi tiết giải đấu';
-    const joinUrl = safeUrl(tournament.joinLink);
-
-    DOM.modalName.textContent = '';
-    if (joinUrl) {
-        const titleLink = document.createElement('a');
-        titleLink.href = joinUrl;
-        titleLink.target = '_blank';
-        titleLink.rel = 'noopener noreferrer';
-        titleLink.textContent = eventName;
-        DOM.modalName.appendChild(titleLink);
-    } else {
-        DOM.modalName.textContent = eventName;
-    }
+    DOM.modalName.textContent = eventName;
 
     const withTentativePrefix = text => (tentative && text !== NO_INFO ? `Dự kiến ${text}` : text);
     const gameRules = withTentativePrefix(tournament.gameRules || NO_INFO);
@@ -929,9 +919,12 @@ function openModal(tournament) {
     setSafeImageSource(DOM.modalBanner, urls.bannerUrl, DEFAULT_BANNER);
     DOM.modalLogoLink.href = safeUrl(urls.rulesPageUrl, '/events');
     DOM.modalLogoLink.rel = 'noopener noreferrer';
-    setModalJoinLink(joinUrl);
-    DOM.modalInfoButton.href = safeUrl(urls.newsUrl, '/events');
-    DOM.modalResultsButton.href = safeUrl(urls.resultUrl, '/events/tournaments');
+
+    const actionLinks = (tournament.actionButtons || []).map(action =>
+        createEventActionLink(action, { primary: action.index === 1 })
+    );
+    DOM.modalActionButtons?.replaceChildren(...actionLinks);
+    if (DOM.modalActionButtons) DOM.modalActionButtons.hidden = actionLinks.length === 0;
 
     DOM.eventModal.classList.add('open');
     DOM.eventModal.setAttribute('aria-hidden', 'false');
@@ -1388,7 +1381,6 @@ function initializeSelectMenus() {
 function createTimelineEvent(tournament, { carryOver = false } = {}) {
     const parts = tournament._startDateParts;
     const status = getEventStatus(tournament);
-    const joinUrl = safeUrl(tournament.joinLink);
     const endLabel = formatEventEndLabel(tournament);
 
     const item = document.createElement('li');
@@ -1452,15 +1444,12 @@ function createTimelineEvent(tournament, { carryOver = false } = {}) {
     detailButton.className = 'btn btn-secondary timeline-card-btn';
     detailButton.innerHTML = '<i class="bx bx-info-circle" aria-hidden="true"></i> Chi tiết';
     footer.appendChild(detailButton);
-    if (joinUrl && status !== STATUS.ENDED) {
-        const joinLink = document.createElement('a');
-        joinLink.className = 'btn btn-primary timeline-card-btn';
-        joinLink.href = joinUrl;
-        joinLink.target = '_blank';
-        joinLink.rel = 'noopener noreferrer';
-        joinLink.innerHTML = '<i class="bx bx-link-external" aria-hidden="true"></i> Tham gia';
-        footer.appendChild(joinLink);
-    }
+    (tournament.actionButtons || []).forEach(action => {
+        footer.appendChild(createEventActionLink(action, {
+            primary: action.index === 1,
+            className: 'timeline-card-btn'
+        }));
+    });
 
     card.append(head, details, footer);
     item.append(time, node, card);
@@ -1564,7 +1553,7 @@ function bindTimelineEvents() {
     });
 }
 
-const SCHEDULE_CACHE_KEY = 'tvlt_schedule_cache_v1';
+const SCHEDULE_CACHE_KEY = 'tvlt_schedule_cache_v2';
 const SCHEDULE_CACHE_TTL_MS = 5 * 60 * 1000;
 const SCHEDULE_CACHE_MAX_STALE_MS = DAY_MS;
 
@@ -1639,7 +1628,7 @@ function applyScheduleData(data) {
 function readScheduleCache() {
     try {
         const cached = JSON.parse(localStorage.getItem(SCHEDULE_CACHE_KEY) || 'null');
-        if (!cached || cached.version !== 1 || !Array.isArray(cached.data?.events)) return null;
+        if (!cached || cached.version !== 2 || !Array.isArray(cached.data?.events)) return null;
         const age = Date.now() - Number(cached.savedAt);
         if (!Number.isFinite(age) || age < 0 || age > SCHEDULE_CACHE_MAX_STALE_MS) return null;
         return cached;
@@ -1650,7 +1639,7 @@ function readScheduleCache() {
 
 function writeScheduleCache(data) {
     try {
-        localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify({ version: 1, savedAt: Date.now(), data }));
+        localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify({ version: 2, savedAt: Date.now(), data }));
     } catch {
         // Bị chặn storage hoặc hết dung lượng không được làm hỏng việc hiển thị lịch.
     }
