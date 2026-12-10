@@ -234,8 +234,8 @@ function renderPlayerCell(username, points, tour, rank) {
 }
 
 const PLATFORM_ICONS = Object.freeze({
-    chesscom: '<span class="platform-icon platform-icon--chesscom" aria-hidden="true" title="Chess.com">♟</span>',
-    lichess: '<span class="platform-icon platform-icon--lichess" aria-hidden="true" title="Lichess">♞</span>'
+    chesscom: '<span class="platform-icon platform-icon--chesscom" role="img" aria-label="Chess.com" title="Chess.com">♟</span>',
+    lichess: '<span class="platform-icon platform-icon--lichess" role="img" aria-label="Lichess" title="Lichess">♞</span>'
 });
 
 function renderTournamentCells(id, data, meta, topPlayers, provider = 'chesscom') {
