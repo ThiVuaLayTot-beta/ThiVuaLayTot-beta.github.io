@@ -895,6 +895,12 @@ function initializeGlobalTooltips() {
     function enhanceElement(element) {
         if (!(element instanceof Element)) return;
 
+        if (element.matches(".event-icon")) {
+            element.removeAttribute("data-ui-tooltip");
+            element.removeAttribute("title");
+            return;
+        }
+
         const legacyTitle = element.getAttribute("title");
         if (legacyTitle !== null) {
             if (legacyTitle.trim() && !element.hasAttribute("data-ui-tooltip")) {
@@ -922,7 +928,8 @@ function initializeGlobalTooltips() {
     function getTrigger(target) {
         if (!(target instanceof Element)) return null;
         const trigger = target.closest(selector);
-        return trigger?.getAttribute("data-ui-tooltip")?.trim() ? trigger : null;
+        if (!trigger || trigger.matches(".event-icon")) return null;
+        return trigger.getAttribute("data-ui-tooltip")?.trim() ? trigger : null;
     }
 
     enhanceTree(document);
