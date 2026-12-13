@@ -1658,11 +1658,15 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
         min-width: 0;
         max-width: 190px;
         height: 48px;
+        gap: 6px;
+        padding: 0 10px;
         border-radius: 13px;
-        font-size: 1.1rem;
+        font-size: .92rem;
         font-weight: 700;
+        white-space: nowrap;
     }
-    .modal-event-nav-item span { display: none; }
+    .modal-event-nav-label { display: inline; }
+    .modal-event-nav-caption { display: none; }
     .modal-event-type {
         display: block;
         max-width: 120px;
@@ -1677,4 +1681,19 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
 @media (prefers-reduced-motion: reduce) {
     .modal-event-nav-btn { transition: none; }
     .modal-event-nav-btn:hover:not(:disabled) { transform: none; }
+}
+
+@media (max-width: 420px) {
+    .modal-event-navigation {
+        grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1fr);
+        gap: 6px;
+        margin-right: .75rem;
+        margin-left: .75rem;
+    }
+    .modal-event-nav-btn {
+        gap: 3px;
+        padding: 0 5px;
+        font-size: .78rem;
+    }
+    .modal-event-type { max-width: 100%; font-size: .78rem; }
 }
