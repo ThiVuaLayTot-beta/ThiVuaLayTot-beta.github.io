@@ -132,11 +132,11 @@ const STATE = {
     displayYear: undefined,
     displayMonth: undefined,
     initialMonth: null,
+    activeModalTournament: null,
     lastFocusedElement: null,
     previousBodyOverflow: '',
     selectedStatusFilter: 'all',
     hasUsableData: false,
-    hasShownSchedule: false,
     refreshPromise: null
 };
 
@@ -186,7 +186,9 @@ function cacheDOMElements() {
         modalLogo: byId('modal-logo'),
         modalLogoLink: byId('modal-logo-link'),
         modalBanner: byId('modal-banner'),
-        modalActionButtons: byId('modal-action-buttons')
+        modalActionButtons: byId('modal-action-buttons'),
+        modalPreviousEventButton: byId('modal-prev-event'),
+        modalNextEventButton: byId('modal-next-event')
     });
     DOM.modalDialog = DOM.eventModal?.querySelector('.cc-modal-dialog') || null;
     DOM.modalCloseButton = DOM.eventModal?.querySelector('.cc-modal-close') || null;
@@ -892,14 +894,65 @@ function getModalURLs(tournament) {
     };
 }
 
+function getAdjacentTournaments(tournament) {
+    const sameType = STATE.tournaments
+        .map((event, order) => ({ event, order }))
+        .filter(item => item.event.eventType === tournament.eventType)
+        .sort((a, b) => a.event._startTimestamp - b.event._startTimestamp || a.order - b.order);
+    const currentIndex = sameType.findIndex(item => item.event === tournament);
+
+    return {
+        previous: currentIndex > 0 ? sameType[currentIndex - 1].event : null,
+        next: currentIndex >= 0 && currentIndex < sameType.length - 1
+            ? sameType[currentIndex + 1].event
+            : null
+    };
+}
+
+function updateModalEventNavigation(tournament) {
+    const { previous, next } = getAdjacentTournaments(tournament);
+    if (DOM.modalPreviousEventButton) {
+        DOM.modalPreviousEventButton.disabled = !previous;
+        DOM.modalPreviousEventButton.title = previous
+            ? `Giải trước: ${previous.eventName}`
+            : 'Không có giải trước cùng thể loại';
+    }
+    if (DOM.modalNextEventButton) {
+        DOM.modalNextEventButton.disabled = !next;
+        DOM.modalNextEventButton.title = next
+            ? `Giải sau: ${next.eventName}`
+            : 'Không có giải sau cùng thể loại';
+    }
+}
+
+function navigateModalEvent(direction) {
+    const current = STATE.activeModalTournament;
+    if (!current) return;
+
+    const { previous, next } = getAdjacentTournaments(current);
+    const adjacent = direction < 0 ? previous : next;
+    if (!adjacent) return;
+
+    openModal(adjacent);
+    const preferredButton = direction < 0
+        ? DOM.modalPreviousEventButton
+        : DOM.modalNextEventButton;
+    const fallbackButton = direction < 0
+        ? DOM.modalNextEventButton
+        : DOM.modalPreviousEventButton;
+    (preferredButton && !preferredButton.disabled ? preferredButton : fallbackButton)?.focus();
+}
+
 function openModal(tournament) {
     hideScheduleTooltip();
     if (!DOM.eventModal || !tournament) return;
 
-    if (!DOM.eventModal.classList.contains('open')) {
+    const isAlreadyOpen = DOM.eventModal.classList.contains('open');
+    if (!isAlreadyOpen) {
         STATE.lastFocusedElement = document.activeElement;
         STATE.previousBodyOverflow = document.body.style.overflow;
     }
+    STATE.activeModalTournament = tournament;
     const urls = getModalURLs(tournament);
     const tentative = getEventStatus(tournament) === STATUS.TENTATIVE;
     const eventName = tournament.eventName || 'Chi tiết giải đấu';
@@ -925,11 +978,12 @@ function openModal(tournament) {
     );
     DOM.modalActionButtons?.replaceChildren(...actionLinks);
     if (DOM.modalActionButtons) DOM.modalActionButtons.hidden = actionLinks.length === 0;
+    updateModalEventNavigation(tournament);
 
     DOM.eventModal.classList.add('open');
     DOM.eventModal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
-    (DOM.modalCloseButton || DOM.modalDialog)?.focus({ preventScroll: true });
+    if (!isAlreadyOpen) (DOM.modalCloseButton || DOM.modalDialog)?.focus({ preventScroll: true });
 }
 
 function closeModal() {
@@ -938,6 +992,9 @@ function closeModal() {
     DOM.eventModal.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = STATE.previousBodyOverflow;
     STATE.previousBodyOverflow = '';
+    STATE.activeModalTournament = null;
+    if (DOM.modalPreviousEventButton) DOM.modalPreviousEventButton.disabled = true;
+    if (DOM.modalNextEventButton) DOM.modalNextEventButton.disabled = true;
     STATE.lastFocusedElement?.focus?.();
     STATE.lastFocusedElement = null;
 }
@@ -1553,10 +1610,6 @@ function bindTimelineEvents() {
     });
 }
 
-const SCHEDULE_CACHE_KEY = 'tvlt_schedule_cache_v2';
-const SCHEDULE_CACHE_TTL_MS = 5 * 60 * 1000;
-const SCHEDULE_CACHE_MAX_STALE_MS = DAY_MS;
-
 /* Keep API-specific loading behind one adapter. */
 const scheduleDataAdapter = {
     async fetch() {
@@ -1625,28 +1678,11 @@ function applyScheduleData(data) {
     STATE.hasUsableData = true;
 }
 
-function readScheduleCache() {
+function removeLegacyScheduleCache() {
     try {
-        const cached = JSON.parse(localStorage.getItem(SCHEDULE_CACHE_KEY) || 'null');
-        if (!cached || cached.version !== 2 || !Array.isArray(cached.data?.events)) return null;
-        const age = Date.now() - Number(cached.savedAt);
-        if (!Number.isFinite(age) || age < 0 || age > SCHEDULE_CACHE_MAX_STALE_MS) return null;
-        return cached;
-    } catch {
-        return null;
-    }
-}
-
-function writeScheduleCache(data) {
-    try {
-        localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify({ version: 2, savedAt: Date.now(), data }));
-    } catch {
-        // Bị chặn storage hoặc hết dung lượng không được làm hỏng việc hiển thị lịch.
-    }
-}
-
-function clearScheduleCache() {
-    try { localStorage.removeItem(SCHEDULE_CACHE_KEY); } catch {  }
+        localStorage.removeItem('tvlt_schedule_cache_v1');
+        localStorage.removeItem('tvlt_schedule_cache_v2');
+    } catch {}
 }
 
 function showScheduleError(error) {
@@ -1677,7 +1713,6 @@ function showScheduleError(error) {
 }
 
 function showSchedule() {
-    STATE.hasShownSchedule = true;
     setScheduleState('ready');
     setDisplay(DOM.viewSwitcherContainer, 'inline-flex');
     setDisplay(DOM.scheduleFilters, 'grid');
@@ -1694,28 +1729,18 @@ function showSchedule() {
     DOM.calendarWrapper?.classList.add('schedule-entrance');
 }
 
-async function refreshScheduleData({ background = false } = {}) {
+async function refreshScheduleData() {
     if (STATE.refreshPromise) return STATE.refreshPromise;
-    if (!background) setScheduleState('loading');
+    setScheduleState('loading');
 
     STATE.refreshPromise = (async () => {
         try {
             const data = await scheduleDataAdapter.fetch();
             applyScheduleData(data);
-            writeScheduleCache(data);
-
-            if (!STATE.tournaments.length) {
-                setScheduleState('empty');
-            } else if (background && STATE.hasShownSchedule) {
-                // Giữ tháng, chế độ xem và bộ lọc của người dùng; chỉ vẽ lại với dữ liệu mới.
-                setScheduleState('ready');
-                renderActiveView();
-            } else {
-                showSchedule();
-            }
+            if (!STATE.tournaments.length) setScheduleState('empty');
+            else showSchedule();
         } catch (error) {
             if (STATE.hasUsableData) {
-                // Giữ lịch dùng được gần nhất khi làm mới thất bại.
                 setScheduleState(STATE.tournaments.length ? 'ready' : 'empty');
                 return;
             }
@@ -1729,28 +1754,8 @@ async function refreshScheduleData({ background = false } = {}) {
 }
 
 async function loadTournaments() {
-    const cached = readScheduleCache();
-    if (cached) {
-        try {
-            applyScheduleData(cached.data);
-            if (STATE.tournaments.length) {
-                setScheduleState('ready');
-                showSchedule();
-            } else {
-                setScheduleState('empty');
-            }
-
-            const isFresh = Date.now() - cached.savedAt <= SCHEDULE_CACHE_TTL_MS;
-            if (!isFresh && DOM.lastUpdated) DOM.lastUpdated.textContent += ' · bản lưu';
-            // Vẽ ngay từ cache, làm mới nguồn ở nền.
-            void refreshScheduleData({ background: true });
-            return;
-        } catch {
-            clearScheduleCache();
-            STATE.hasUsableData = false;
-        }
-    }
-    await refreshScheduleData({ background: false });
+    removeLegacyScheduleCache();
+    await refreshScheduleData();
 }
 
 function initializeEventListeners() {
@@ -1793,6 +1798,8 @@ function initializeEventListeners() {
     DOM.calendarViewButton?.addEventListener('click', () => switchView('calendar'));
     DOM.timelineViewButton?.addEventListener('click', () => switchView('timeline'));
     DOM.modalCloseButton?.addEventListener('click', closeModal);
+    DOM.modalPreviousEventButton?.addEventListener('click', () => navigateModalEvent(-1));
+    DOM.modalNextEventButton?.addEventListener('click', () => navigateModalEvent(1));
     if (DOM.statusFilters instanceof HTMLSelectElement) {
         DOM.statusFilters.addEventListener('change', () => setStatusFilter(DOM.statusFilters.value));
     }

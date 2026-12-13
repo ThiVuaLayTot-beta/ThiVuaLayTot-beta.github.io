@@ -1568,3 +1568,77 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
     outline: 3px solid var(--accent-ice);
     outline-offset: -3px;
 }
+
+
+.cc-modal-dialog .cc-modal-content-wrapper {
+    grid-row: 1;
+}
+
+.modal-event-navigation {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 0 1.5rem 1.25rem;
+}
+
+.modal-event-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid rgba(125, 211, 252, .42);
+    border-radius: 11px;
+    background: rgba(56, 189, 248, .09);
+    color: #bae6fd;
+    font: inherit;
+    font-size: 1.35rem;
+    font-weight: 750;
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color .18s ease, background .18s ease, color .18s ease, opacity .18s ease, transform .18s ease;
+}
+
+.modal-event-nav-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: #7dd3fc;
+    background: rgba(56, 189, 248, .2);
+    color: #fff;
+}
+
+.modal-event-nav-btn:focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 3px;
+}
+
+.modal-event-nav-btn:disabled {
+    opacity: .32;
+    cursor: not-allowed;
+}
+
+@media (max-width: 960px) {
+    .cc-modal-dialog .cc-modal-content-wrapper {
+        grid-row: auto;
+    }
+
+    .modal-event-navigation {
+        grid-column: auto;
+        grid-row: auto;
+        padding: 0 1.25rem 1.25rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-event-nav-btn {
+        transition: none;
+    }
+
+    .modal-event-nav-btn:hover:not(:disabled) {
+        transform: none;
+    }
+}
