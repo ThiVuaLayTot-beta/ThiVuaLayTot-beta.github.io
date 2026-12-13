@@ -829,6 +829,158 @@ function initializePointerGlow() {
     }, { passive: true });
 }
 
+function initializeGlobalTooltips() {
+    const tooltip = document.createElement("div");
+    tooltip.id = "tvlt-global-tooltip";
+    tooltip.className = "tvlt-global-tooltip";
+    tooltip.setAttribute("role", "tooltip");
+    tooltip.setAttribute("aria-hidden", "true");
+    document.body.appendChild(tooltip);
+
+    const selector = "[data-ui-tooltip]";
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    let activeTrigger = null;
+    let showTimer = 0;
+    let hideTimer = 0;
+
+    function updateDescription(trigger, add) {
+        const tokens = (trigger.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        const next = add
+            ? Array.from(new Set([...tokens, tooltip.id]))
+            : tokens.filter(token => token !== tooltip.id);
+        if (next.length) trigger.setAttribute("aria-describedby", next.join(" "));
+        else trigger.removeAttribute("aria-describedby");
+    }
+
+    function hideTooltip() {
+        window.clearTimeout(showTimer);
+        window.clearTimeout(hideTimer);
+        if (activeTrigger) updateDescription(activeTrigger, false);
+        activeTrigger = null;
+        tooltip.classList.remove("is-visible");
+        tooltip.setAttribute("aria-hidden", "true");
+    }
+
+    function showTooltip(trigger) {
+        const content = trigger?.getAttribute("data-ui-tooltip")?.trim();
+        if (!content || !trigger.isConnected) return;
+        if (activeTrigger && activeTrigger !== trigger) updateDescription(activeTrigger, false);
+
+        activeTrigger = trigger;
+        tooltip.textContent = content;
+        tooltip.style.left = "50vw";
+        tooltip.style.top = "0px";
+        tooltip.setAttribute("aria-hidden", "false");
+        tooltip.classList.add("is-visible");
+        updateDescription(trigger, true);
+
+        const anchor = trigger.getBoundingClientRect();
+        const bounds = tooltip.getBoundingClientRect();
+        const margin = 10;
+        const halfWidth = bounds.width / 2;
+        const left = Math.max(
+            margin + halfWidth,
+            Math.min(anchor.left + anchor.width / 2, window.innerWidth - margin - halfWidth)
+        );
+        let top = anchor.top - bounds.height - 9;
+        if (top < margin) top = anchor.bottom + 9;
+        if (top + bounds.height > window.innerHeight - margin) {
+            top = Math.max(margin, anchor.top - bounds.height - 9);
+        }
+
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${top}px`;
+    }
+
+    function enhanceElement(element) {
+        if (!(element instanceof Element)) return;
+
+        const legacyTitle = element.getAttribute("title");
+        if (legacyTitle !== null) {
+            if (legacyTitle.trim() && !element.hasAttribute("data-ui-tooltip")) {
+                element.setAttribute("data-ui-tooltip", legacyTitle.trim());
+            }
+            element.removeAttribute("title");
+        }
+
+        if (
+            !element.hasAttribute("data-ui-tooltip") &&
+            element.matches("a[aria-label], button[aria-label], [role='button'][aria-label]")
+        ) {
+            const visibleText = element.textContent?.replace(/\s+/g, " ").trim();
+            const accessibleLabel = element.getAttribute("aria-label")?.trim();
+            if (!visibleText && accessibleLabel) element.setAttribute("data-ui-tooltip", accessibleLabel);
+        }
+    }
+
+    function enhanceTree(root) {
+        if (root instanceof Element) enhanceElement(root);
+        root.querySelectorAll?.("[title], a[aria-label], button[aria-label], [role='button'][aria-label]")
+            .forEach(enhanceElement);
+    }
+
+    function getTrigger(target) {
+        if (!(target instanceof Element)) return null;
+        const trigger = target.closest(selector);
+        return trigger?.getAttribute("data-ui-tooltip")?.trim() ? trigger : null;
+    }
+
+    enhanceTree(document);
+
+    const observer = new MutationObserver(records => {
+        records.forEach(record => {
+            if (record.type === "attributes") {
+                enhanceElement(record.target);
+                return;
+            }
+            record.addedNodes.forEach(node => {
+                if (node instanceof Element) enhanceTree(node);
+            });
+        });
+    });
+    observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["title", "aria-label"],
+        childList: true,
+        subtree: true
+    });
+
+    document.addEventListener("pointerover", event => {
+        if (event.pointerType === "touch" || !finePointer.matches) return;
+        const trigger = getTrigger(event.target);
+        if (!trigger || trigger.contains(event.relatedTarget)) return;
+        window.clearTimeout(hideTimer);
+        window.clearTimeout(showTimer);
+        showTimer = window.setTimeout(() => showTooltip(trigger), 320);
+    }, { passive: true });
+
+    document.addEventListener("pointerout", event => {
+        const trigger = getTrigger(event.target);
+        if (!trigger || trigger.contains(event.relatedTarget)) return;
+        window.clearTimeout(showTimer);
+        hideTimer = window.setTimeout(hideTooltip, 90);
+    }, { passive: true });
+
+    document.addEventListener("focusin", event => {
+        const trigger = getTrigger(event.target);
+        if (!trigger) return;
+        window.clearTimeout(showTimer);
+        window.clearTimeout(hideTimer);
+        showTooltip(trigger);
+    });
+
+    document.addEventListener("focusout", event => {
+        const trigger = getTrigger(event.target);
+        if (trigger && !trigger.contains(event.relatedTarget)) hideTooltip();
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && activeTrigger) hideTooltip();
+    });
+    document.addEventListener("scroll", hideTooltip, { capture: true, passive: true });
+    window.addEventListener("resize", hideTooltip, { passive: true });
+}
+
 function initializeCardEffects() {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -840,5 +992,6 @@ onReady(() => {
     initializeScrollEffects();
     initializeGlobalSearch(navigation);
     initializeCardEffects();
+    initializeGlobalTooltips();
 });
 })();

@@ -815,7 +815,6 @@ function createEventIcon(tournament) {
 
     const timeLabel = tournament.hasStartTime ? `${padZero(parts.hours)}:${padZero(parts.minutes)}` : 'Chưa có giờ bắt đầu';
     icon.dataset.tooltip = `${eventName}\n${timeLabel} · ${status}\n${tournament.eventRules || 'Chưa có thông tin thể lệ'}`;
-    icon.title = 'Nhấn vào để đọc thêm thông tin về giải này';
 
     const image = document.createElement('img');
     image.alt = '';
@@ -914,13 +913,13 @@ function updateModalEventNavigation(tournament) {
     const { previous, next } = getAdjacentTournaments(tournament);
     if (DOM.modalPreviousEventButton) {
         DOM.modalPreviousEventButton.disabled = !previous;
-        DOM.modalPreviousEventButton.title = previous
+        DOM.modalPreviousEventButton.dataset.uiTooltip = previous
             ? `Giải trước: ${previous.eventName}`
             : 'Không có giải trước cùng thể loại';
     }
     if (DOM.modalNextEventButton) {
         DOM.modalNextEventButton.disabled = !next;
-        DOM.modalNextEventButton.title = next
+        DOM.modalNextEventButton.dataset.uiTooltip = next
             ? `Giải sau: ${next.eventName}`
             : 'Không có giải sau cùng thể loại';
     }
