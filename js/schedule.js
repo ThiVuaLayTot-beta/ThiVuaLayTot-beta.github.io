@@ -132,7 +132,6 @@ const STATE = {
     displayYear: undefined,
     displayMonth: undefined,
     initialMonth: null,
-    activeModalTournament: null,
     lastFocusedElement: null,
     previousBodyOverflow: '',
     selectedStatusFilter: 'all',
@@ -186,9 +185,7 @@ function cacheDOMElements() {
         modalLogo: byId('modal-logo'),
         modalLogoLink: byId('modal-logo-link'),
         modalBanner: byId('modal-banner'),
-        modalActionButtons: byId('modal-action-buttons'),
-        modalPreviousEventButton: byId('modal-prev-event'),
-        modalNextEventButton: byId('modal-next-event')
+        modalActionButtons: byId('modal-action-buttons')
     });
     DOM.modalDialog = DOM.eventModal?.querySelector('.cc-modal-dialog') || null;
     DOM.modalCloseButton = DOM.eventModal?.querySelector('.cc-modal-close') || null;
@@ -894,65 +891,14 @@ function getModalURLs(tournament) {
     };
 }
 
-function getAdjacentTournaments(tournament) {
-    const sameType = STATE.tournaments
-        .map((event, order) => ({ event, order }))
-        .filter(item => item.event.eventType === tournament.eventType)
-        .sort((a, b) => a.event._startTimestamp - b.event._startTimestamp || a.order - b.order);
-    const currentIndex = sameType.findIndex(item => item.event === tournament);
-
-    return {
-        previous: currentIndex > 0 ? sameType[currentIndex - 1].event : null,
-        next: currentIndex >= 0 && currentIndex < sameType.length - 1
-            ? sameType[currentIndex + 1].event
-            : null
-    };
-}
-
-function updateModalEventNavigation(tournament) {
-    const { previous, next } = getAdjacentTournaments(tournament);
-    if (DOM.modalPreviousEventButton) {
-        DOM.modalPreviousEventButton.disabled = !previous;
-        DOM.modalPreviousEventButton.title = previous
-            ? `Giải trước: ${previous.eventName}`
-            : 'Không có giải trước cùng thể loại';
-    }
-    if (DOM.modalNextEventButton) {
-        DOM.modalNextEventButton.disabled = !next;
-        DOM.modalNextEventButton.title = next
-            ? `Giải sau: ${next.eventName}`
-            : 'Không có giải sau cùng thể loại';
-    }
-}
-
-function navigateModalEvent(direction) {
-    const current = STATE.activeModalTournament;
-    if (!current) return;
-
-    const { previous, next } = getAdjacentTournaments(current);
-    const adjacent = direction < 0 ? previous : next;
-    if (!adjacent) return;
-
-    openModal(adjacent);
-    const preferredButton = direction < 0
-        ? DOM.modalPreviousEventButton
-        : DOM.modalNextEventButton;
-    const fallbackButton = direction < 0
-        ? DOM.modalNextEventButton
-        : DOM.modalPreviousEventButton;
-    (preferredButton && !preferredButton.disabled ? preferredButton : fallbackButton)?.focus();
-}
-
 function openModal(tournament) {
     hideScheduleTooltip();
     if (!DOM.eventModal || !tournament) return;
 
-    const isAlreadyOpen = DOM.eventModal.classList.contains('open');
-    if (!isAlreadyOpen) {
+    if (!DOM.eventModal.classList.contains('open')) {
         STATE.lastFocusedElement = document.activeElement;
         STATE.previousBodyOverflow = document.body.style.overflow;
     }
-    STATE.activeModalTournament = tournament;
     const urls = getModalURLs(tournament);
     const tentative = getEventStatus(tournament) === STATUS.TENTATIVE;
     const eventName = tournament.eventName || 'Chi tiết giải đấu';
@@ -978,12 +924,11 @@ function openModal(tournament) {
     );
     DOM.modalActionButtons?.replaceChildren(...actionLinks);
     if (DOM.modalActionButtons) DOM.modalActionButtons.hidden = actionLinks.length === 0;
-    updateModalEventNavigation(tournament);
 
     DOM.eventModal.classList.add('open');
     DOM.eventModal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
-    if (!isAlreadyOpen) (DOM.modalCloseButton || DOM.modalDialog)?.focus({ preventScroll: true });
+    (DOM.modalCloseButton || DOM.modalDialog)?.focus({ preventScroll: true });
 }
 
 function closeModal() {
@@ -992,9 +937,6 @@ function closeModal() {
     DOM.eventModal.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = STATE.previousBodyOverflow;
     STATE.previousBodyOverflow = '';
-    STATE.activeModalTournament = null;
-    if (DOM.modalPreviousEventButton) DOM.modalPreviousEventButton.disabled = true;
-    if (DOM.modalNextEventButton) DOM.modalNextEventButton.disabled = true;
     STATE.lastFocusedElement?.focus?.();
     STATE.lastFocusedElement = null;
 }
@@ -1798,8 +1740,6 @@ function initializeEventListeners() {
     DOM.calendarViewButton?.addEventListener('click', () => switchView('calendar'));
     DOM.timelineViewButton?.addEventListener('click', () => switchView('timeline'));
     DOM.modalCloseButton?.addEventListener('click', closeModal);
-    DOM.modalPreviousEventButton?.addEventListener('click', () => navigateModalEvent(-1));
-    DOM.modalNextEventButton?.addEventListener('click', () => navigateModalEvent(1));
     if (DOM.statusFilters instanceof HTMLSelectElement) {
         DOM.statusFilters.addEventListener('change', () => setStatusFilter(DOM.statusFilters.value));
     }

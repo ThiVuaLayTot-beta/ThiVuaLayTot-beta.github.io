@@ -186,14 +186,8 @@ schedule_css: /css/schedule.css
 <!-- Modal -->
 <div id="eventModal" class="cc-modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modal-name">
     <div class="cc-modal-dialog" role="document" tabindex="-1">
-        <div class="cc-modal-media-column">
-            <div class="cc-modal-banner-section">
-                <img id="modal-banner" src="/images/events/dau-truong-thi-vua.svg" alt="Biểu ngữ giải đấu" width="1280" height="720">
-            </div>
-            <div class="modal-event-navigation" role="group" aria-label="Chuyển giải cùng thể loại">
-                <button type="button" id="modal-prev-event" class="modal-event-nav-btn" aria-label="Giải trước" title="Giải trước" disabled>←</button>
-                <button type="button" id="modal-next-event" class="modal-event-nav-btn" aria-label="Giải sau" title="Giải sau" disabled>→</button>
-            </div>
+        <div class="cc-modal-banner-section">
+            <img id="modal-banner" src="/images/events/dau-truong-thi-vua.svg" alt="Biểu ngữ giải đấu" width="1280" height="720">
         </div>
         <button type="button" class="cc-modal-close" aria-label="Đóng cửa sổ">×</button>
         <div class="cc-modal-content-wrapper">
@@ -234,8 +228,8 @@ schedule_css: /css/schedule.css
                     </div>
                 </div>
             </div>
-            <div id="modal-action-buttons" class="btn-group" role="group" aria-label="Liên kết sự kiện" hidden></div>
         </div>
+        <div id="modal-action-buttons" class="btn-group" role="group" aria-label="Liên kết sự kiện" hidden></div>
     </div>
 </div>
 
