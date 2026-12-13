@@ -1666,7 +1666,11 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
         font-weight: 700;
         white-space: nowrap;
     }
-    .modal-event-nav-label { display: inline; }
+    .modal-event-navigation .modal-event-nav-btn > .modal-event-nav-label {
+        display: inline-block;
+        flex: 0 0 auto;
+        visibility: visible;
+    }
     .modal-event-nav-caption { display: none; }
     .modal-event-type {
         display: block;
