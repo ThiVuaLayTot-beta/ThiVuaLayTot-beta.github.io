@@ -1570,18 +1570,40 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
 }
 
 
+.cc-modal-media-column {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    min-height: 0;
+}
+
+.cc-modal-media-column .cc-modal-banner-section {
+    grid-column: auto;
+    grid-row: auto;
+    flex: 0 0 auto;
+}
+
 .cc-modal-dialog .cc-modal-content-wrapper {
-    grid-row: 1;
+    grid-column: 2;
+    grid-row: 1 / 3;
+}
+
+.cc-modal-content-wrapper > .btn-group {
+    grid-column: auto;
+    grid-row: auto;
+    margin-top: .5rem;
+    padding: 0;
 }
 
 .modal-event-navigation {
-    grid-column: 2;
-    grid-row: 2;
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
-    padding: 0 1.5rem 1.25rem;
+    padding: 12px 4px 0;
 }
 
 .modal-event-nav-btn {
@@ -1622,14 +1644,26 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
 }
 
 @media (max-width: 960px) {
+    .cc-modal-media-column {
+        display: contents;
+    }
+
+    .cc-modal-banner-section {
+        order: 1;
+    }
+
     .cc-modal-dialog .cc-modal-content-wrapper {
         grid-row: auto;
+        order: 2;
     }
 
     .modal-event-navigation {
-        grid-column: auto;
-        grid-row: auto;
+        order: 3;
         padding: 0 1.25rem 1.25rem;
+    }
+
+    .cc-modal-content-wrapper > .btn-group {
+        padding: 0 0 .25rem;
     }
 }
 
