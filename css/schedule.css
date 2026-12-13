@@ -1628,6 +1628,7 @@ body .schedule-results .schedule-results-updated #schedule-results-summary {
 
 .modal-event-nav-btn:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 4px; }
 .modal-event-nav-btn:disabled { opacity: .3; cursor: not-allowed; }
+.modal-event-nav-label { display: none; }
 .modal-event-type { display: none; }
 
 @media (max-width: 960px) {
