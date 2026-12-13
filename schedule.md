@@ -230,6 +230,17 @@ schedule_css: /css/schedule.css
             </div>
         </div>
         <div id="modal-action-buttons" class="btn-group" role="group" aria-label="Liên kết sự kiện" hidden></div>
+        <div class="modal-event-navigation" role="group" aria-label="Chuyển giải cùng thể loại">
+            <div class="modal-event-nav-item">
+                <button type="button" id="modal-prev-event" class="modal-event-nav-btn" aria-label="Giải trước" title="Giải trước" disabled>←</button>
+                <span>Giải trước</span>
+            </div>
+            <span id="modal-event-type" class="modal-event-type" aria-live="polite"></span>
+            <div class="modal-event-nav-item">
+                <button type="button" id="modal-next-event" class="modal-event-nav-btn" aria-label="Giải sau" title="Giải sau" disabled>→</button>
+                <span>Giải sau</span>
+            </div>
+        </div>
     </div>
 </div>
 
