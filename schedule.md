@@ -233,8 +233,8 @@ schedule_css: /css/schedule.css
                         <span id="modal-organizer"></span>
                     </div>
                 </div>
-                <div id="modal-action-buttons" class="btn-group" role="group" aria-label="Liên kết sự kiện" hidden></div>
             </div>
+            <div id="modal-action-buttons" class="btn-group" role="group" aria-label="Liên kết sự kiện" hidden></div>
         </div>
     </div>
 </div>
