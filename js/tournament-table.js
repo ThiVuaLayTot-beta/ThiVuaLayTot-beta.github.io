@@ -3,27 +3,65 @@
 'use strict';
 
 const CHESS_COM_URL = 'https://www.chess.com';
-const CHESS_COM_API = 'https://api.chess.com/pub';
-const GIST_BASE = 'https://gist.githubusercontent.com/M-DinhHoangViet/9c53a11fca709a656076bf6de7c118b0/raw';
 const DEFAULT_AVATAR = 'https://www.chess.com/bundles/web/images/user-image.007dad08.svg';
 const TOP_PLAYERS = 6;
 const LICHESS_URL = 'https://lichess.org';
-const LICHESS_API = 'https://lichess.org/api';
-const LICHESS_RATE_LIMIT_DELAY_MS = 60 * 1000;
-const LICHESS_USERS_BATCH = 300;
-const MAX_CONCURRENT_REQUESTS = 10;
+
+const TOURNAMENT_DATA_URL = 'https://script.google.com/macros/s/AKfycbz3ZiNl6wKSDBwBQuifXDmzGdA8jYRVlctciC2vASmuG4UxJWV4PDqixhum7q66b_WgrA/exec';
+let tournamentDataPromise = null;
+let tournamentDataSequence = 0;
+
+function loadTournamentData() {
+    if (tournamentDataPromise) return tournamentDataPromise;
+
+    tournamentDataPromise = new Promise((resolve, reject) => {
+        const callbackName = `__tvltTournamentData_${Date.now()}_${++tournamentDataSequence}`;
+        const script = document.createElement('script');
+        let settled = false;
+        let timeoutId;
+
+        const cleanup = () => {
+            window.clearTimeout(timeoutId);
+            delete window[callbackName];
+            script.onload = null;
+            script.onerror = null;
+            script.remove();
+        };
+        const fail = message => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            reject(new Error(message));
+        };
+
+        timeoutId = window.setTimeout(() => fail('Hết thời gian chờ dữ liệu từ Apps Script.'), 45000);
+        window[callbackName] = data => {
+            if (settled) return;
+            if (!data || Number(data.version) !== 4 || !data.events || typeof data.events !== 'object') {
+                fail(data?.error || `Schema Apps Script không hợp lệ (version ${data?.version ?? 'N/A'}).`);
+                return;
+            }
+            settled = true;
+            cleanup();
+            resolve(data);
+        };
+
+        script.async = true;
+        script.src = `${TOURNAMENT_DATA_URL}?prefix=${encodeURIComponent(callbackName)}&t=${Date.now()}`;
+        script.onerror = () => fail('Không thể tải dữ liệu từ Apps Script.');
+        script.onload = () => {
+            if (!settled) fail('Apps Script không trả về JSONP hợp lệ.');
+        };
+        document.head.appendChild(script);
+    }).catch(error => {
+        tournamentDataPromise = null;
+        throw error;
+    });
+    return tournamentDataPromise;
+}
 
 const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
-const TTL = Object.freeze({
-    PLAYER: 7 * DAY_MS,
-    TOURNAMENT: DAY_MS,
-    FINISHED_TOURNAMENT: 30 * DAY_MS,
-    LIVE_TOURNAMENT: 5 * 60 * 1000,
-    LICHESS_PROFILE: DAY_MS,
-    AGGREGATE: 12 * HOUR_MS
-});
-
 const VARIANTS = Object.freeze({
     chess: { name: 'Cờ tiêu chuẩn', url: '/terms/chess', icon: '/bundles/web/images/icons/smileys/2x/board.png' },
     standard: { name: 'Cờ tiêu chuẩn', url: '/terms/chess', icon: '/bundles/web/images/icons/smileys/2x/board.png' },
@@ -37,19 +75,6 @@ const VARIANTS = Object.freeze({
     horde: { name: 'Horde', url: 'https://lichess.org/variant/horde', icon: '/bundles/web/images/icons/smileys/2x/themes.png' },
     racingkings: { name: 'Racing Kings', url: 'https://lichess.org/variant/racingKings', icon: '/bundles/web/images/icons/smileys/2x/themes.png' },
     custom: { name: 'Custom', url: '/terms/chess-variants', icon: '/bundles/web/images/icons/smileys/2x/themes.png' }
-});
-
-const LICHESS_VARIANTS = Object.freeze({
-    standard: 'standard',
-    chess960: 'chess960',
-    crazyhouse: 'crazyhouse',
-    antichess: 'antichess',
-    atomic: 'atomic',
-    horde: 'horde',
-    kingOfTheHill: 'kingofthehill',
-    racingKings: 'racingkings',
-    threeCheck: 'threecheck',
-    fromPosition: 'custom'
 });
 
 const TIME_ICONS = Object.freeze({
@@ -150,17 +175,6 @@ function calculateDuration(startSeconds, endSeconds) {
     return 'N/A';
 }
 
-function parseTimeControl(timeControl) {
-    if (!timeControl) return '3+0';
-    const toMinutes = seconds => (seconds >= 60 ? Math.floor(seconds / 60) : seconds);
-
-    const match = String(timeControl).match(/^(\d+)\+(\d+)$/);
-    if (match) return `${toMinutes(parseInt(match[1], 10))}+${parseInt(match[2], 10)}`;
-
-    const seconds = parseInt(timeControl, 10);
-    return Number.isNaN(seconds) ? '3+0' : `${toMinutes(seconds)}+0`;
-}
-
 function formatTournamentType(rounds, duration, spaced, isArena = rounds === 1) {
     const gap = ' ';
     if (isArena) {
@@ -169,338 +183,9 @@ function formatTournamentType(rounds, duration, spaced, isArena = rounds === 1) 
     return `<span class="tournament-format-type"><a href="https://chess.com/terms/swiss-chess" target="_blank" rel="noopener noreferrer">Hệ Thụy Sĩ</a>${gap}<span class="tournament-format-detail">${escapeHTML(rounds)} vòng</span><img src="https://chess.com/bundles/web/images/color-icons/tournaments.3a561883.svg" width="15" height="15" alt="Swiss" style="vertical-align:middle"></span>`;
 }
 
-function createCache(prefix) {
-    const memory = new Map();
-    return {
-        get(key) {
-            if (memory.has(key)) return memory.get(key);
-            try {
-                const stored = localStorage.getItem(prefix + key);
-                if (stored) {
-                    const { val, exp } = JSON.parse(stored);
-                    if (Date.now() < exp) {
-                        memory.set(key, val);
-                        return val;
-                    }
-                    localStorage.removeItem(prefix + key);
-                }
-            } catch {
-            }
-            return null;
-        },
-        set(key, val, ttlMs) {
-            memory.set(key, val);
-            try {
-                localStorage.setItem(prefix + key, JSON.stringify({ val, exp: Date.now() + ttlMs }));
-            } catch (error) {
-                if (error.name === 'QuotaExceededError') removeStoredKeys(prefix);
-            }
-        },
-
-        setMemory(key, val) {
-            memory.set(key, val);
-        },
-
-        removeStored(keyPrefix = '') {
-            removeStoredKeys(prefix + keyPrefix);
-        }
-    };
-}
-
-function removeStoredKeys(startsWith) {
-    try {
-        Object.keys(localStorage)
-            .filter(key => key.startsWith(startsWith))
-            .forEach(key => localStorage.removeItem(key));
-    } catch {
-    }
-}
-
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-function createRequestManager({ maxConcurrent = MAX_CONCURRENT_REQUESTS, cache = null, getTtl = () => null, rateLimitDelayMs = 2000 } = {}) {
-    let active = 0;
-    const waiting = [];
-    const inFlight = new Map();
-
-    async function acquire() {
-        if (active < maxConcurrent) {
-            active++;
-            return;
-        }
-        await new Promise(resolve => waiting.push(resolve));
-    }
-
-    function release() {
-        const next = waiting.shift();
-        if (next) next();
-        else active = Math.max(0, active - 1);
-    }
-
-    async function download(source, isJson, init) {
-        await acquire();
-        try {
-            const request = typeof source === 'function' ? source() : { url: source, init };
-            for (let attempt = 0; attempt < 2; attempt++) {
-                try {
-                    const response = await fetch(request.url, request.init);
-                    if (response.status === 429) {
-                        await wait(rateLimitDelayMs);
-                        continue;
-                    }
-                    if (!response.ok) return null;
-                    return isJson ? await response.json() : await response.text();
-                } catch {
-                    if (attempt === 1) return null;
-                    await wait(1000);
-                }
-            }
-            return null;
-        } finally {
-            release();
-        }
-    }
-
-    async function fetchResource(url, isJson = true, init) {
-        if (cache && !init) {
-            const cached = cache.get(url);
-            if (cached) return cached;
-        }
-
-        const requestKey = `${init?.method || 'GET'}:${isJson ? 'json' : 'text'}:${url}:${init?.body || ''}`;
-        const pending = inFlight.get(requestKey);
-        if (pending) return pending;
-
-        const request = (async () => {
-            const data = await download(url, isJson, init);
-            if (data !== null && cache && !init) {
-                const ttl = getTtl(url);
-                if (ttl) cache.set(url, data, ttl);
-                else cache.setMemory(url, data);
-            }
-            return data;
-        })();
-
-        inFlight.set(requestKey, request);
-        try {
-            return await request;
-        } finally {
-            if (inFlight.get(requestKey) === request) inFlight.delete(requestKey);
-        }
-    }
-
-    /* Dựng request khi đến lượt trong hàng đợi để gộp được mọi yêu cầu đã chờ. */
-    const fetchDeferred = (factory, isJson = true) => download(factory, isJson);
-
-    return { fetch: fetchResource, fetchDeferred };
-}
-
-async function fetchFinalPoints(requests, tournamentId, rounds) {
-    const pointsMap = new Map();
-    if (!(rounds > 0)) return pointsMap;
-
-    const roundData = await requests.fetch(`${CHESS_COM_API}/tournament/${tournamentId}/${rounds}`);
-    const groups = roundData?.groups || [];
-    const players = groups.length
-        ? (await Promise.allSettled(groups.map(url => requests.fetch(url))))
-            .filter(result => result.status === 'fulfilled')
-            .flatMap(result => result.value?.players || [])
-        : (roundData?.players || []);
-
-    players.forEach(player => {
-        if (player.username) pointsMap.set(player.username.toLowerCase(), player.points || 0);
-    });
-    return pointsMap;
-}
-
-const LICHESS_ID = /^[A-Za-z0-9]{8}$/;
-const LICHESS_URL_PATTERN = /^(?:https?:\/\/)?(?:www\.)?lichess\.org\/(tournament|swiss)\/([A-Za-z0-9]{8})(?=$|[/?#])/i;
-const LICHESS_SHORT_PATTERN = /^lichess:(arena|swiss):([A-Za-z0-9]+)$/i;
-
-function parseTournamentEntry(line) {
-    const raw = String(line ?? '').trim();
-    if (!raw || raw.startsWith('#')) return null;
-
-    const match = raw.match(LICHESS_URL_PATTERN) || raw.match(LICHESS_SHORT_PATTERN);
-    if (match) {
-        const kind = match[1].toLowerCase() === 'swiss' ? 'swiss' : 'arena';
-        const id = match[2];
-        if (LICHESS_ID.test(id)) return { provider: 'lichess', kind, id, key: `lichess:${kind}:${id}`, raw };
-        return { provider: 'invalid', kind: null, id: raw, key: raw, raw };
-    }
-    if (/^lichess:|lichess\.org/i.test(raw)) return { provider: 'invalid', kind: null, id: raw, key: raw, raw };
-    return { provider: 'chesscom', kind: null, id: raw, key: raw, raw };
-}
-
 function profileUrl(provider, username) {
     const name = encodeURIComponent(username);
     return provider === 'lichess' ? `${LICHESS_URL}/@/${name}` : `${CHESS_COM_URL}/member/${name}`;
-}
-
-function lichessTimeClass(limit, increment) {
-    const estimatedSeconds = limit + 40 * increment;
-    if (estimatedSeconds < 180) return 'bullet';
-    if (estimatedSeconds < 480) return 'blitz';
-    if (estimatedSeconds < 1500) return 'rapid';
-    return 'classical';
-}
-
-function formatLichessClock(limit, increment) {
-    const fractions = { 15: '¼', 30: '½', 45: '¾' };
-    const minutes = fractions[limit] ?? String(Number((limit / 60).toFixed(2)));
-    return `${minutes}+${increment}`;
-}
-
-function createLichessClient({ cache, rateLimitDelayMs = LICHESS_RATE_LIMIT_DELAY_MS } = {}) {
-    const requests = createRequestManager({ maxConcurrent: 1, rateLimitDelayMs });
-
-    const toSeconds = value => {
-        const milliseconds = typeof value === 'number' ? value : Date.parse(value);
-        return Number.isFinite(milliseconds) ? Math.floor(milliseconds / 1000) : 0;
-    };
-
-    const parseResults = (text, pointsKey) => String(text || '')
-        .split('\n')
-        .map(line => {
-            try { return line.trim() ? JSON.parse(line) : null; } catch { return null; }
-        })
-        .filter(row => row && row.username)
-        .map(row => ({ username: row.username, points: row[pointsKey] ?? 0, rank: row.rank }));
-
-    function describe(entry, info, { arena, rounds, startTime, endTime, finished, players }) {
-        const limit = info.clock?.limit ?? 0;
-        const increment = info.clock?.increment ?? 0;
-        return {
-            provider: 'lichess',
-            finished,
-            data: {
-                name: info.fullName || info.name || entry.id,
-                url: `${LICHESS_URL}/${arena ? 'tournament' : 'swiss'}/${entry.id}`
-            },
-            meta: {
-                arena,
-                rounds,
-                variant: LICHESS_VARIANTS[info.variant?.key ?? info.variant] || 'custom',
-                setup: null,
-                startTime,
-                endTime,
-                playersCount: info.nbPlayers || 0,
-                timeClass: lichessTimeClass(limit, increment),
-                timeControl: formatLichessClock(limit, increment)
-            },
-            topPlayers: players
-        };
-    }
-
-    async function loadArena(entry, limit) {
-        const info = await requests.fetch(`${LICHESS_API}/tournament/${entry.id}`);
-        if (!info) return null;
-
-        const finished = Boolean(info.isFinished);
-        let players = [];
-        if (finished) {
-            players = limit <= 10
-                ? (info.standing?.players || []).map(player => ({ username: player.name, points: player.score ?? 0, rank: player.rank }))
-                : [];
-            if (players.length < Math.min(limit, info.nbPlayers || 0)) {
-                const text = await requests.fetch(`${LICHESS_API}/tournament/${entry.id}/results?nb=${limit}`, false);
-                if (text === null) return null;
-                players = parseResults(text, 'score');
-            }
-        }
-
-        const startTime = toSeconds(info.startsAt);
-        return describe(entry, info, {
-            arena: true,
-            rounds: 1,
-            startTime,
-            endTime: startTime + (info.minutes || 0) * 60,
-            finished,
-            players: players.slice(0, limit)
-        });
-    }
-
-    async function loadSwiss(entry, limit) {
-        const info = await requests.fetch(`${LICHESS_API}/swiss/${entry.id}`);
-        if (!info) return null;
-
-        const finished = info.status === 'finished';
-        let players = [];
-        if (finished) {
-            const text = await requests.fetch(`${LICHESS_API}/swiss/${entry.id}/results?nb=${limit}`, false);
-            if (text === null) return null;
-            players = parseResults(text, 'points');
-        }
-
-        return describe(entry, info, {
-            arena: false,
-            rounds: info.nbRounds || 0,
-            startTime: toSeconds(info.startsAt),
-            endTime: undefined,
-            finished,
-            players: players.slice(0, limit)
-        });
-    }
-
-    async function loadTournament(entry, limit = TOP_PLAYERS) {
-        const cacheKey = `li_${entry.kind}_${entry.id}_${limit}`;
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
-
-        const result = await (entry.kind === 'swiss' ? loadSwiss : loadArena)(entry, limit);
-        if (result) cache.set(cacheKey, result, result.finished ? TTL.FINISHED_TOURNAMENT : TTL.LIVE_TOURNAMENT);
-        return result;
-    }
-
-    const queue = new Map();
-    let flushing = false;
-
-    function settleProfiles(batch, users) {
-        const byId = new Map((Array.isArray(users) ? users : []).map(user => [String(user.id || user.username).toLowerCase(), user]));
-        batch.forEach(item => {
-            let profile = null;
-            if (Array.isArray(users)) {
-                const user = byId.get(item.id);
-                const status = user?.tosViolation ? 'closed:fair_play_violations' : user?.disabled ? 'closed' : 'N/A';
-                profile = { avatar: '', status };
-                cache.set(`li_u_${item.id}`, profile, TTL.LICHESS_PROFILE);
-            }
-            item.resolvers.forEach(resolve => resolve(profile));
-        });
-    }
-
-    function flushProfiles() {
-        if (flushing) return;
-        flushing = true;
-
-        let batch = [];
-        requests.fetchDeferred(() => {
-            batch = Array.from(queue.values()).slice(0, LICHESS_USERS_BATCH);
-            batch.forEach(item => queue.delete(item.id));
-            return {
-                url: `${LICHESS_API}/users`,
-                init: { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: batch.map(item => item.id).join(',') }
-            };
-        }).then(users => settleProfiles(batch, users)).finally(() => {
-            flushing = false;
-            if (queue.size) flushProfiles();
-        });
-    }
-
-    function getProfile(username) {
-        const id = username.toLowerCase();
-        const cached = cache.get(`li_u_${id}`);
-        if (cached) return Promise.resolve(cached);
-
-        return new Promise(resolve => {
-            const item = queue.get(id) || { id, resolvers: [] };
-            item.resolvers.push(resolve);
-            queue.set(id, item);
-            flushProfiles();
-        });
-    }
-
-    return { loadTournament, getProfile };
 }
 
 async function hydratePlayerCells(rows, loadProfile, onProfile) {
@@ -966,12 +651,12 @@ window.searchTable = searchTable;
 window.toggleTourDropdown = toggleTourDropdown;
 
 window.TVLTTournamentCommon = Object.freeze({
-    CHESS_COM_URL, CHESS_COM_API, GIST_BASE, DEFAULT_AVATAR, TOP_PLAYERS, TTL, VARIANTS,
+    loadTournamentData,
+    CHESS_COM_URL, DEFAULT_AVATAR, TOP_PLAYERS, VARIANTS,
     escapeHTML, safeHttpUrl, iconHTML, getRankBadge, formatAccountBadge, formatAccountIcon, formatTimeControl,
-    formatTimestamp, calculateDuration, parseTimeControl, formatTournamentType,
-    createCache, createRequestManager, fetchFinalPoints,
+    formatTimestamp, calculateDuration, formatTournamentType,
     hydratePlayerCells, createAvatarLoader, createModalManager,
-    parseTournamentEntry, profileUrl, resolveSiteUrl, createLichessClient, LICHESS_URL,
+    profileUrl, resolveSiteUrl, LICHESS_URL,
     searchTable, sortTournamentRows, loadTournamentFiltersFromURL
 });
 })();

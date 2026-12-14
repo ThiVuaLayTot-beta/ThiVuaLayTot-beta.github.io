@@ -8,26 +8,13 @@ if (!common) {
     return;
 }
 const {
-    CHESS_COM_URL, CHESS_COM_API, GIST_BASE, DEFAULT_AVATAR, TOP_PLAYERS, TTL, VARIANTS,
+    CHESS_COM_URL, DEFAULT_AVATAR, TOP_PLAYERS, VARIANTS,
     escapeHTML, safeHttpUrl, iconHTML, getRankBadge, formatAccountBadge, formatTimeControl,
-    formatTimestamp, calculateDuration, parseTimeControl, formatTournamentType,
-    createCache, createRequestManager, fetchFinalPoints, createAvatarLoader, createModalManager
+    formatTimestamp, createAvatarLoader, createModalManager, loadTournamentData
 } = common;
 
 const COLUMN_COUNT = 3 + TOP_PLAYERS;
 const DEFAULT_EVENT_TYPE = 'cttq';
-// Thành tích đã đổi dạng lưu (breakdown chỉ còn { tourId, points }); đổi khoá để bỏ cache cũ.
-const AGGREGATE_CACHE_VERSION = 'agg_v4';
-const LEGACY_AGGREGATE_CACHE_PREFIXES = ['agg_v3_'];
-
-const cache = createCache('agg_cache_');
-const requests = createRequestManager({
-    cache,
-    getTtl: url => {
-        if (!url.startsWith(CHESS_COM_API)) return null; // gist: chỉ giữ trong bộ nhớ
-        return url.includes('/player/') ? TTL.PLAYER : TTL.TOURNAMENT;
-    }
-});
 const modal = createModalManager();
 
 const TABLE_HTML = '<div class="table"><table class="styled-table" id="tournament-results-table"><thead><tr><th class="month-in4">Tháng</th><th class="month-in4">Thống kê</th><th class="players-count">Kỳ thủ</th><th class="winner">🥇 Hạng 1</th><th class="winner">🥈 Hạng 2</th><th class="winner">🥉 Hạng 3</th><th class="winner">🎖️ Hạng 4</th><th class="winner">🏅 Hạng 5</th><th class="winner">⭐ Hạng 6</th></tr></thead><tbody id="tournament-tbody"><tr class="not-match" style="display: none"><td colspan="9" class="table-empty-state">Không tìm thấy kết quả nào phù hợp.</td></tr></tbody></table></div>';
@@ -53,150 +40,6 @@ function monthStartTimestamp(monthId) {
     return Number.isFinite(month) && Number.isFinite(year) ? new Date(year, month - 1, 1).getTime() : 0;
 }
 
-function parseUnifiedFormat(text) {
-    const months = [];
-    const tournamentIdsByMonth = new Map();
-    let currentMonth = null;
-
-    for (const rawLine of text.split('\n')) {
-        const line = rawLine.trim();
-        if (!line) continue;
-        if (line.startsWith('*')) {
-            currentMonth = line.slice(1).trim();
-            if (currentMonth) {
-                months.push(currentMonth);
-                tournamentIdsByMonth.set(currentMonth, []);
-            }
-        } else if (currentMonth) {
-            tournamentIdsByMonth.get(currentMonth).push(line);
-        }
-    }
-    return { months, tournamentIdsByMonth };
-}
-
-function readTournamentMeta(data) {
-    const settings = data.settings || {};
-    const setup = settings.initial_setup || null;
-    const rules = settings.rules || data.rules || 'standard';
-    const status = data.status || settings.status || 'unknown';
-    const finishTime = data.finish_time || data.endTime || data.finishTime || 0;
-    const nowSeconds = Math.floor(Date.now() / 1000);
-
-    return {
-        rounds: settings.total_rounds || data.rounds || data.total_rounds || 0,
-        variant: (rules === 'standard' || rules === 'chess') && setup ? 'custom' : rules,
-        setup,
-        timeControl: parseTimeControl(settings.time_control || data.time_control || data.timeControl),
-        timeClass: settings.time_class || data.time_class || 'classical',
-        registeredCount: Math.max(
-            settings.registered_user_count || 0,
-            data.players_registered || 0,
-            (data.players || []).length
-        ),
-        startTime: data.start_time || data.startTime || 0,
-        endTime: finishTime,
-        status,
-        isFinished: status === 'finished' || (finishTime > 0 && finishTime <= nowSeconds)
-    };
-}
-
-function buildPlayerList(listedPlayers, pointsMap) {
-    const originalNames = new Map();
-    for (const player of listedPlayers) {
-        const username = typeof player === 'string' ? player : player?.username;
-        if (!username) continue;
-        const key = username.toLowerCase();
-        if (!originalNames.has(key)) originalNames.set(key, username);
-    }
-
-    const merged = new Map();
-    pointsMap.forEach((points, username) => {
-        const key = username.toLowerCase();
-        merged.set(key, { username: originalNames.get(key) || key, points });
-    });
-
-    for (const player of listedPlayers) {
-        const username = typeof player === 'string' ? player : player?.username;
-        if (!username) continue;
-        const key = username.toLowerCase();
-        const points = player.points ?? pointsMap.get(key) ?? 0;
-        const existing = merged.get(key);
-        if (existing) existing.points = Math.max(existing.points, points);
-        else merged.set(key, { username, points });
-    }
-    return Array.from(merged.values());
-}
-
-async function loadTournament(id) {
-    const data = await requests.fetch(`${CHESS_COM_API}/tournament/${id}`);
-    if (!data) return null;
-
-    const meta = readTournamentMeta(data);
-    const pointsMap = await fetchFinalPoints(requests, id, meta.rounds);
-    return { id, data, meta, players: buildPlayerList(data.players || [], pointsMap) };
-}
-
-/* Cached month data separates tournament details from player totals. */
-async function getMonthlyAggregation(monthId, eventType, tournamentIdsByMonth) {
-    const cacheKey = `${AGGREGATE_CACHE_VERSION}_${eventType}_${monthId}`;
-    const cached = cache.get(cacheKey);
-    if (cached) return cached;
-
-    let tournamentIds;
-    if (tournamentIdsByMonth.has(monthId)) {
-        tournamentIds = tournamentIdsByMonth.get(monthId);
-    } else {
-        const text = await requests.fetch(`${GIST_BASE}/${monthId}.txt`, false);
-        tournamentIds = text ? text.split('\n').filter(line => line.trim()) : [];
-    }
-    if (!tournamentIds.length) return { players: [], tournaments: [], status: 'finished' };
-
-    const loaded = await Promise.all(tournamentIds.map(loadTournament));
-
-    const playersByKey = new Map();
-    const tournaments = [];
-    let status = 'finished';
-
-    for (const entry of loaded) {
-        if (!entry) continue;
-        const { id, data, meta, players } = entry;
-        if (!meta.isFinished) status = 'unfinished';
-
-        const duration = calculateDuration(meta.startTime, meta.endTime);
-        tournaments.push({
-            id,
-            name: data.name || 'Unknown',
-            url: data.url || `${CHESS_COM_URL}/tournament/${id}`,
-            variant: meta.variant,
-            setup: meta.setup,
-            timeClass: meta.timeClass,
-            timeControl: meta.timeControl,
-            totalRounds: meta.rounds,
-            duration,
-            playersCount: meta.registeredCount,
-            startTime: meta.startTime,
-            format: formatTournamentType(meta.rounds, duration, false),
-            status: meta.status,
-            isFinished: meta.isFinished
-        });
-
-        players.forEach(player => {
-            const key = player.username.toLowerCase();
-            let record = playersByKey.get(key);
-            if (!record) {
-                record = { username: player.username, totalPoints: 0, breakdown: [] };
-                playersByKey.set(key, record);
-            }
-            record.totalPoints += player.points;
-            record.breakdown.push({ tourId: id, points: player.points });
-        });
-    }
-
-    const result = { players: Array.from(playersByKey.values()), tournaments, status };
-    cache.set(cacheKey, result, TTL.AGGREGATE);
-    return result;
-}
-
 const monthStore = new Map();
 const top6History = new Map();
 
@@ -204,7 +47,10 @@ function storeMonth(monthId, aggregation) {
     monthStore.set(monthId, {
         tournaments: aggregation.tournaments,
         tournamentsById: new Map(aggregation.tournaments.map(tour => [tour.id, tour])),
-        players: new Map(aggregation.players.map(player => [player.username.toLowerCase(), player]))
+        players: new Map(aggregation.players.map(player => [player.username.toLowerCase(), player])),
+        stale: Boolean(aggregation.stale),
+        hasError: Boolean(aggregation.hasError),
+        error: aggregation.error || ''
     });
 }
 
@@ -282,20 +128,25 @@ function renderPlayerCell(player, monthId) {
 function renderMonthRow(monthId, aggregation) {
     const { players, tournaments, status } = aggregation;
     const topPlayers = [...players].sort((a, b) => b.totalPoints - a.totalPoints).slice(0, TOP_PLAYERS);
+    const totalCount = Number.isFinite(aggregation.totalCount) ? aggregation.totalCount : tournaments.length;
+    const finishedCount = Number.isFinite(aggregation.finishedCount)
+        ? aggregation.finishedCount
+        : tournaments.filter(tour => tour.isFinished).length;
 
-    const totalCount = tournaments.length;
-    const finishedCount = tournaments.filter(tour => tour.isFinished).length;
     topPlayers.forEach((player, index) => {
         recordTop6Finish(monthId, player, index + 1, totalCount, finishedCount, status);
     });
 
     const safeMonthId = escapeHTML(monthId);
-    const allFinished = totalCount > 0 && finishedCount === totalCount;
+    const allFinished = totalCount > 0 && finishedCount === totalCount && !aggregation.hasError;
     const badgeStyle = allFinished
         ? 'background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4);'
         : 'background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.4);';
     const badgeIcon = allFinished ? 'bx-check-circle' : 'bx-time-five';
-    const statsHTML = `<span style="white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; font-weight: 600;">${totalCount} giải đấu <i class="bx bx-info-circle" style="font-size: 0.85em; opacity: 0.7;"></i></span><div style="margin-top: 4px; white-space: nowrap;"><span class="user-badges-badge" style="${badgeStyle} font-size: 0.82em; padding: 2px 8px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px;"><i class="bx ${badgeIcon}"></i>${finishedCount}/${totalCount} đã hoàn thành</span></div>`;
+    const staleNotice = aggregation.stale || aggregation.hasError
+        ? '<div class="cttq-data-warning" style="margin-top:4px;color:var(--yellow-400,#f59e0b);font-size:.82em;font-weight:600;">Dữ liệu chưa được cập nhật đầy đủ</div>'
+        : '';
+    const statsHTML = `<span style="white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; font-weight: 600;">${totalCount} giải đấu <i class="bx bx-info-circle" style="font-size: 0.85em; opacity: 0.7;"></i></span><div style="margin-top: 4px; white-space: nowrap;"><span class="user-badges-badge" style="${badgeStyle} font-size: 0.82em; padding: 2px 8px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px;"><i class="bx ${badgeIcon}"></i>${finishedCount}/${totalCount} đã hoàn thành</span></div>${staleNotice}`;
 
     let html = `<tr>
                 <td class="name-tour month-clickable" data-month="${safeMonthId}">
@@ -404,7 +255,11 @@ function showPlayerModal(cell) {
         .map(({ item, tour }) => renderBreakdownRow(item, tour))
         .join('');
 
+    const staleNotice = month.stale || month.hasError
+        ? '<p style="color:var(--yellow-400,#f59e0b);font-weight:600;">Dữ liệu tháng đang sử dụng bản lưu trước do một số nguồn chưa cập nhật được.</p>'
+        : '';
     const html = `<div class="calendar-wrapper">
+                ${staleNotice}
                 <div style="text-align: center; margin-bottom: 20px;">
                     <img src="${safeAvatar}" style="width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px; border: 2px solid var(--cyan-300);" alt="${safeUsername}">
                     <h3 style="margin: 10px 0 5px 0;"><a href="${profileUrl}" target="_blank" rel="noopener noreferrer">${safeUsername}</a></h3>
@@ -456,7 +311,11 @@ function showMonthModal(monthId) {
                 </tr>`;
     }).join('');
 
+    const staleNotice = month.stale || month.hasError
+        ? `<p style="color:var(--yellow-400,#f59e0b);font-weight:600;">Dữ liệu tháng đang sử dụng bản lưu trước hoặc còn thiếu nguồn cập nhật: ${escapeHTML(month.error || 'một số giải chưa tải được')}.</p>`
+        : '';
     modal.show(`Chi tiết tháng ${monthId}`, `<div class="calendar-wrapper">
+                ${staleNotice}
                 <table class="styled-table score-detail-table">
                     <thead><tr><th>Vòng đấu</th><th>Thời gian bắt đầu</th><th>Thể lệ</th><th style="text-align: center;">Kỳ thủ</th></tr></thead>
                     <tbody>${rows}</tbody></table></div>`);
@@ -488,65 +347,70 @@ function bindInteractions(tbody) {
     });
 }
 
-async function loadMonths(months, eventType, tournamentIdsByMonth) {
+async function loadMonths(months, eventData) {
     const tbody = document.getElementById('tournament-tbody');
     const { rows: placeholders, fragment } = createSkeletonRows(months);
     tbody.appendChild(fragment);
 
-    // Ngày của từng tháng đã biết trước nên có thể sắp xếp ngay.
-    window.sortTournamentRows?.();
+    const results = eventData.results || {};
+    const profiles = eventData.profiles || {};
+    monthStore.clear();
+    top6History.clear();
 
+    months.forEach(monthId => {
+        const aggregation = results[monthId];
+        if (!aggregation || !Array.isArray(aggregation.players) || !Array.isArray(aggregation.tournaments)) return;
+        storeMonth(monthId, aggregation);
+        const totalCount = Number.isFinite(aggregation.totalCount) ? aggregation.totalCount : aggregation.tournaments.length;
+        const finishedCount = Number.isFinite(aggregation.finishedCount) ? aggregation.finishedCount : aggregation.tournaments.filter(tour => tour.isFinished).length;
+        [...aggregation.players].sort((x,y) => y.totalPoints-x.totalPoints).slice(0,TOP_PLAYERS)
+            .forEach((player,index) => recordTop6Finish(monthId,player,index+1,totalCount,finishedCount,aggregation.status));
+    });
+
+    window.sortTournamentRows?.();
     const loadAvatars = createAvatarLoader(
-        username => requests.fetch(`${CHESS_COM_API}/player/${encodeURIComponent(username)}`),
-        ({ avatar, status, cells }) => {
-            cells.forEach(cell => {
-                cell.dataset.avatar = avatar;
-                cell.dataset.status = status;
-            });
-        }
+        username => Promise.resolve(profiles[`chesscom:${username.toLowerCase()}`] || { avatar:'', status:'N/A' }),
+        ({ avatar, status, cells }) => cells.forEach(cell => {
+            cell.dataset.avatar = avatar;
+            cell.dataset.status = status;
+        })
     );
 
     let successCount = 0;
-    await Promise.allSettled(months.map(async (monthId, index) => {
-        try {
-            const aggregation = await getMonthlyAggregation(monthId, eventType, tournamentIdsByMonth);
-            storeMonth(monthId, aggregation);
+    for (let index = 0; index < months.length; index++) {
+        const monthId = months[index];
+        const aggregation = results[monthId];
+        const placeholder = placeholders[index];
 
+        if (!aggregation || !Array.isArray(aggregation.players) || !Array.isArray(aggregation.tournaments)) {
+            placeholder.classList.remove('skeleton-row');
+            placeholder.classList.add('results-row-error');
+            placeholder.innerHTML = `<td colspan="${COLUMN_COUNT}" class="table-empty-state">Không có dữ liệu hợp lệ cho tháng ${escapeHTML(monthId)}.</td>`;
+        } else {
             const template = document.createElement('tbody');
             template.innerHTML = renderMonthRow(monthId, aggregation);
             const row = template.firstElementChild;
-
             row.setAttribute('data-start-time', monthStartTimestamp(monthId));
             row.setAttribute('data-sort-order', String(index));
             row.setAttribute('data-players-count', aggregation.players.length);
-            row.setAttribute('data-tours-count', aggregation.tournaments.length);
-            row.setAttribute('data-status', aggregation.status || 'finished');
+            row.setAttribute('data-tours-count', aggregation.totalCount ?? aggregation.tournaments.length);
+            row.setAttribute('data-status', aggregation.status === 'finished' ? 'finished' : 'unfinished');
             row.classList.add('results-row-enter');
-            placeholders[index].replaceWith(row);
-
+            placeholder.replaceWith(row);
             successCount++;
-            const counter = document.getElementById('current-tournament');
-            if (counter) counter.textContent = `${successCount}/${months.length}`;
-            searchTable();
             loadAvatars(row);
-        } catch (error) {
-            console.error('Error loading month:', monthId, error);
-
-            // Tháng lỗi không còn là skeleton vô hạn hay khoá sắp xếp chưa biết.
-            const row = placeholders[index];
-            row.setAttribute('data-players-count', '0');
-            row.setAttribute('data-tours-count', '0');
-            row.classList.remove('skeleton-row');
-            row.classList.add('results-row-error');
-            row.innerHTML = `<td colspan="${COLUMN_COUNT}" class="table-empty-state">Không thể tải dữ liệu tháng ${escapeHTML(monthId)}.</td>`;
-            searchTable();
         }
-    }));
-    searchTable();
 
+        const counter = document.getElementById('current-tournament');
+        if (counter) counter.textContent = `${index+1}/${months.length}`;
+        searchTable();
+        if ((index + 1) % 4 === 0) await new Promise(resolve => window.requestAnimationFrame(resolve));
+    }
+
+    searchTable();
     const icon = document.getElementById('statusIcon');
     if (icon) {
-        const allLoaded = successCount === months.length;
+        const allLoaded = successCount === months.length && eventData.status !== 'partial';
         icon.style.color = allLoaded ? 'var(--primary-success)' : 'var(--color-danger)';
         icon.className = allLoaded ? 'bx bx-check' : 'bx bx-x';
     }
@@ -557,32 +421,36 @@ async function init() {
     if (!container) return;
 
     const eventType = container.dataset.fetchAggregated || DEFAULT_EVENT_TYPE;
-    container.innerHTML = '<div class="loading">Đang xử lý dữ liệu...</div>';
+    container.innerHTML = '<div class="loading">Đang tải dữ liệu tổng hợp...</div>';
 
-    // Bỏ cache tổng hợp của phiên bản cũ (khoá không còn được đọc nên sẽ không tự hết hạn).
-    LEGACY_AGGREGATE_CACHE_PREFIXES.forEach(prefix => cache.removeStored(prefix));
-
-    let text = await requests.fetch(`${GIST_BASE}/${eventType}.txt`, false);
-    if (!text) text = await requests.fetch(`${GIST_BASE}/${eventType}`, false);
-
-    let months = [];
-    let tournamentIdsByMonth = new Map();
-    if (text?.includes('*')) {
-        ({ months, tournamentIdsByMonth } = parseUnifiedFormat(text));
-    } else if (text) {
-        months = text.split('\n').map(line => line.trim()).filter(Boolean);
+    let payload;
+    try {
+        payload = await loadTournamentData();
+    } catch (error) {
+        container.innerHTML = `<div class="error">${escapeHTML(error.message || 'Không thể tải dữ liệu tổng hợp.')}</div>`;
+        const icon = document.getElementById('statusIcon');
+        if (icon) {
+            icon.className = 'bx bx-x';
+            icon.style.color = 'var(--color-danger)';
+        }
+        return;
     }
-    if (!months.length) {
-        container.innerHTML = '<div class="error">Không tìm thấy dữ liệu.</div>';
+
+    const eventData = payload.events?.[eventType];
+    const months = Array.isArray(eventData?.months) ? eventData.months : [];
+    if (!eventData || !eventData.results || !months.length) {
+        container.innerHTML = '<div class="error">Không tìm thấy dữ liệu tổng hợp.</div>';
         return;
     }
 
     container.innerHTML = TABLE_HTML;
     window.loadTournamentFiltersFromURL?.();
     bindInteractions(document.getElementById('tournament-tbody'));
-    loadMonths(months, eventType, tournamentIdsByMonth);
+    await loadMonths(months, eventData);
 }
 
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', init);
+else init();
 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', init);
 else init();
 })();
