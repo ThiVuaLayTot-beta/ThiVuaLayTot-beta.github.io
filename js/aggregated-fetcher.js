@@ -451,6 +451,4 @@ async function init() {
 
 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', init);
 else init();
-if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', init);
-else init();
 })();
