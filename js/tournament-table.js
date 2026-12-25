@@ -86,10 +86,18 @@ const TIME_ICONS = Object.freeze({
 });
 
 const ACCOUNT_BADGES = Object.freeze({
-    'closed:abuse': { tone: 'closed', icon: 'bx bx-dislike', text: 'Bị khóa: Vi phạm nguyên tắc cộng đồng' },
+    'closed:abuse': { tone: 'closed', icon: 'bx bx-dislike', text: 'Bị khóa: Lạm dụng / vi phạm nguyên tắc cộng đồng' },
     'closed:fair_play_violations': { tone: 'closed', icon: 'bx bx-block', text: 'Bị khóa: vi phạm quy tắc Fair Play' },
-    closed: { tone: 'inactive', icon: 'bx bx-no-signal', text: 'Tự khóa tài khoản' }
+    'closed:inactive': { tone: 'inactive', icon: 'bx bx-no-signal', text: 'Tự đóng tài khoản' },
+    closed: { tone: 'inactive', icon: 'bx bx-no-signal', text: 'Tài khoản đã đóng — chưa rõ lý do' }
 });
+
+const CHESS_COM_API = 'https://api.chess.com/pub';
+const CHESS_COM_PROFILE_CACHE_TTL_MS = 30 * 60 * 1000;
+const chessComProfileCache = new Map();
+const chessComProfileRequests = new Map();
+let chessComProfileQueue = Promise.resolve();
+let chessComProfileCallbackId = 0;
 
 const RANK_BADGES = Object.freeze({
     1: '🥇 Hạng 1',
@@ -125,16 +133,161 @@ function getRankBadge(rank) {
     return RANK_BADGES[rank] || (rank ? `Hạng ${escapeHTML(rank)}` : 'N/A');
 }
 
+function normalizeAccountStatus(value) {
+    const raw = typeof value === 'string'
+        ? value
+        : value?.status ?? value?.accountStatus ?? value?.account_status ?? '';
+    const status = String(raw).trim().toLowerCase().replace(/\s*:\s*/g, ':').replace(/[\s-]+/g, '_');
+
+    if (status === 'closed:abuse') return 'closed:abuse';
+    if ([
+        'closed:fair_play_violations',
+        'closed:fair_play_violation',
+        'closed:fair_play',
+        'closed:fairplay',
+        'fair_play_violations'
+    ].includes(status)) return 'closed:fair_play_violations';
+    if (status === 'closed:inactive') return 'closed:inactive';
+    if (status === 'closed') return 'closed';
+    if (['basic', 'premium', 'mod', 'staff', 'active'].includes(status)) return 'active';
+    return 'N/A';
+}
+
 function formatAccountBadge(status) {
-    const badge = ACCOUNT_BADGES[status];
+    const badge = ACCOUNT_BADGES[normalizeAccountStatus(status)];
     if (!badge) return '';
     return `<div class="user-badges-component"><div class="user-badges-badge user-badges-${badge.tone}"><span class="${badge.icon}"></span><span>${badge.text}</span></div></div>`;
 }
 
 function formatAccountIcon(status) {
-    const badge = ACCOUNT_BADGES[status];
+    const badge = ACCOUNT_BADGES[normalizeAccountStatus(status)];
     if (!badge) return '';
     return `<span class="user-status-icon user-status-icon--${badge.tone}" role="img" aria-label="${badge.text}" title="${badge.text}"><i class="${badge.icon}" aria-hidden="true"></i></span>`;
+}
+
+function getChessComProfileFromMap(profiles, username) {
+    const name = String(username || '').trim();
+    if (!profiles || !name) return { avatar: '', status: 'N/A' };
+
+    const find = key => {
+        if (profiles[key]) return profiles[key];
+        const match = Object.keys(profiles).find(candidate => candidate.toLowerCase() === key.toLowerCase());
+        return match ? profiles[match] : null;
+    };
+
+    const profile = find(`chesscom:${name}`) ||
+        find(name) ||
+        find(`chess.com:${name}`) ||
+        find(`chess_com:${name}`) ||
+        find(`chesscom/${name}`) ||
+        find(`chesscom_${name}`) ||
+        (profiles.chesscom && findNested(profiles.chesscom, name)) ||
+        null;
+
+    if (!profile || typeof profile !== 'object') return { avatar: '', status: 'N/A' };
+    return { ...profile, status: normalizeAccountStatus(profile) };
+}
+
+function findNested(source, username) {
+    if (source[username]) return source[username];
+    const key = Object.keys(source).find(candidate => candidate.toLowerCase() === username.toLowerCase());
+    return key ? source[key] : null;
+}
+
+function requestChessComProfile(username) {
+    return new Promise((resolve, reject) => {
+        const callbackName = `tvltChessComProfile${++chessComProfileCallbackId}`;
+        const script = document.createElement('script');
+        let settled = false;
+
+        const cleanup = () => {
+            window.clearTimeout(timeoutId);
+            delete window[callbackName];
+            script.remove();
+        };
+        const finish = (error, profile) => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            if (error) reject(error);
+            else resolve(profile);
+        };
+
+        window[callbackName] = data => {
+            if (!data || typeof data !== 'object') {
+                finish(new Error('Chess.com trả về dữ liệu hồ sơ không hợp lệ.'));
+                return;
+            }
+            const status = normalizeAccountStatus(data.status);
+            if (status === 'N/A') {
+                finish(new Error('Chess.com không trả về trạng thái tài khoản có thể xác minh.'));
+                return;
+            }
+            finish(null, {
+                username: String(data.username || username),
+                avatar: data.avatar || '',
+                status,
+                verified: true
+            });
+        };
+
+        script.async = true;
+        script.onerror = () => finish(new Error('Không thể tải dữ liệu hồ sơ từ Chess.com.'));
+        script.src = `${CHESS_COM_API}/player/${encodeURIComponent(username)}?callback=${callbackName}`;
+        const timeoutId = window.setTimeout(
+            () => finish(new Error('Chess.com không phản hồi trong thời gian chờ.')),
+            12000
+        );
+        document.head.append(script);
+    });
+}
+
+function verifyChessComProfile(username) {
+    const name = String(username || '').trim();
+    const key = name.toLowerCase();
+    if (!key) return Promise.reject(new Error('Thiếu tên tài khoản Chess.com.'));
+
+    const cached = chessComProfileCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.profile);
+    if (cached) chessComProfileCache.delete(key);
+    if (chessComProfileRequests.has(key)) return chessComProfileRequests.get(key);
+
+    const request = chessComProfileQueue.then(() => requestChessComProfile(name));
+    chessComProfileQueue = request.then(() => undefined, () => undefined);
+    const sharedRequest = request.then(profile => {
+        chessComProfileCache.set(key, {
+            profile,
+            expiresAt: Date.now() + CHESS_COM_PROFILE_CACHE_TTL_MS
+        });
+        return profile;
+    }).finally(() => {
+        if (chessComProfileRequests.get(key) === sharedRequest) chessComProfileRequests.delete(key);
+    });
+    chessComProfileRequests.set(key, sharedRequest);
+    return sharedRequest;
+}
+
+function updatePlayerStatusCells(provider, username, profile) {
+    const key = String(username || '').trim().toLowerCase();
+    if (!key) return;
+
+    const status = normalizeAccountStatus(profile);
+    document.querySelectorAll('.player-cell[data-player-username]').forEach(cell => {
+        if (cell.dataset.playerUsername?.trim().toLowerCase() !== key) return;
+        if ((cell.dataset.provider || 'chesscom') !== provider) return;
+
+        const image = cell.querySelector('.cc-avatar-img');
+        if (profile?.avatar && image) {
+            const avatar = safeHttpUrl(profile.avatar, DEFAULT_AVATAR);
+            image.src = avatar;
+            cell.dataset.avatar = avatar;
+        }
+
+        const icon = cell.querySelector('.player-status-icon');
+        if (icon) icon.innerHTML = formatAccountIcon(status);
+        cell.dataset.status = status;
+        if (profile?.verified) cell.dataset.statusVerified = 'true';
+    });
 }
 
 function formatTimeControl(timeControl, timeClass) {
@@ -206,15 +359,17 @@ async function hydratePlayerCells(rows, loadProfile, onProfile) {
         if (!profile) return;
 
         const avatar = safeHttpUrl(profile.avatar || DEFAULT_AVATAR, DEFAULT_AVATAR);
-        const status = profile.status || 'N/A';
+        const status = normalizeAccountStatus(profile);
         const statusIconHTML = formatAccountIcon(status);
-        onProfile?.({ username, provider, avatar, status, cells });
+        onProfile?.({ username, provider, avatar, status, verified: profile.verified === true, cells });
 
         cells.forEach(cell => {
             const image = cell.querySelector('.cc-avatar-img');
             if (image && profile.avatar) image.src = avatar;
             const statusElement = cell.querySelector('.player-status-icon');
             if (statusElement) statusElement.innerHTML = statusIconHTML;
+            cell.dataset.status = status;
+            if (profile.verified) cell.dataset.statusVerified = 'true';
         });
     }));
 }
@@ -653,7 +808,8 @@ window.toggleTourDropdown = toggleTourDropdown;
 window.TVLTTournamentCommon = Object.freeze({
     loadTournamentData,
     CHESS_COM_URL, DEFAULT_AVATAR, TOP_PLAYERS, VARIANTS,
-    escapeHTML, safeHttpUrl, iconHTML, getRankBadge, formatAccountBadge, formatAccountIcon, formatTimeControl,
+    escapeHTML, safeHttpUrl, iconHTML, getRankBadge, normalizeAccountStatus, formatAccountBadge, formatAccountIcon, formatTimeControl,
+    getChessComProfileFromMap, verifyChessComProfile, updatePlayerStatusCells,
     formatTimestamp, calculateDuration, formatTournamentType,
     hydratePlayerCells, createAvatarLoader, createModalManager,
     profileUrl, resolveSiteUrl, LICHESS_URL,
