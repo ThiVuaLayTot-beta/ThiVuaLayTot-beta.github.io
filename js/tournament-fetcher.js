@@ -9,7 +9,8 @@ if (!common) {
 }
 const {
     CHESS_COM_URL, DEFAULT_AVATAR, TOP_PLAYERS, VARIANTS,
-    escapeHTML, safeHttpUrl, iconHTML, getRankBadge, formatAccountBadge, formatTimeControl,
+    escapeHTML, safeHttpUrl, iconHTML, getRankBadge, normalizeAccountStatus, formatAccountBadge, formatTimeControl,
+    getChessComProfileFromMap, verifyChessComProfile, updatePlayerStatusCells,
     formatTimestamp, calculateDuration, formatTournamentType,
     createAvatarLoader, createModalManager, profileUrl, resolveSiteUrl, LICHESS_URL,
     loadTournamentData
@@ -56,95 +57,102 @@ function addPlayerResult(provider, username, result) {
     entry.breakdown.push(result);
 }
 
-function setPlayerProfile(provider, username, avatar, status) {
+function setPlayerProfile(provider, username, avatar, status, verified = false) {
     const entry = getPlayerEntry(provider, username);
     entry.avatar = avatar || entry.avatar;
-    entry.status = status || entry.status;
+    const nextStatus = normalizeAccountStatus(status);
+    if (nextStatus !== 'N/A') entry.status = nextStatus;
+    entry.statusVerified = verified || entry.statusVerified === true;
 }
 
 function showPlayerModal(username, provider = 'chesscom') {
     const entry = playerStore.get(`${provider}:${username.toLowerCase()}`);
     if (!entry) {
-        modal.show(username, `<div class="calendar-wrapper" style="padding: 20px;">
-                    <div style="text-align: center;">
-                        <p>Đang tải dữ liệu...</p>
-                    </div>
-                </div>`);
+        modal.show(username, `<div class="calendar-wrapper" style="padding: 20px;"><p>Đang tải dữ liệu...</p></div>`);
         return;
     }
 
     const safeUsername = escapeHTML(username);
-    const safeAvatar = escapeHTML(safeHttpUrl(entry.avatar, DEFAULT_AVATAR));
     const memberUrl = profileUrl(provider, username);
-    const badgeHTML = formatAccountBadge(entry.status);
-
+    const title = `Lịch sử lọt top 6 của ${username}`;
     const rows = entry.breakdown.map(item => {
         const variant = VARIANTS[item.variant?.toLowerCase()] || {};
         const variantIcon = variant.icon ? iconHTML(resolveSiteUrl(variant.icon)) : '';
         const variantName = variant.name || item.variant || 'N/A';
         return `<tr>
-                    <td>
-                        <a href="${escapeHTML(safeHttpUrl(item.url))}" target="_blank" rel="noopener noreferrer" style="color: var(--cyan-300); text-decoration: none; font-weight: 500;">
-                            ${escapeHTML(item.tourName)}
-                        </a>
-                        <div style="font-size: 0.85em; color: var(--neutral-300); margin-top: 3px;">
-                            ${formatTimestamp(item.startTime)}
-                        </div>
-                    </td>
-                    <td style="text-align: center; font-weight: 600; font-size: 0.95em;">
-                        ${getRankBadge(item.rank)}
-                    </td>
-                    <td style="text-align: center; font-size: 0.9em;">
-                        <div><span class="tournament-format-tc">${formatTimeControl(item.timeControl, item.timeClass)}</span></div>
-                        <div>${escapeHTML(variantName)} ${variantIcon}</div>
-                        <div>${escapeHTML(item.format)}</div>
-                    </td>
-                    <td style="text-align: center; color: var(--green-400); font-weight: bold; font-size: 1.05em;">
-                        ${escapeHTML(item.points)}
-                    </td>
-                </tr>`;
+            <td>
+                <a href="${escapeHTML(safeHttpUrl(item.url))}" target="_blank" rel="noopener noreferrer" style="color: var(--cyan-300); text-decoration: none; font-weight: 500;">${escapeHTML(item.tourName)}</a>
+                <div style="font-size: 0.85em; color: var(--neutral-300); margin-top: 3px;">${formatTimestamp(item.startTime)}</div>
+            </td>
+            <td style="text-align: center; font-weight: 600; font-size: 0.95em;">${getRankBadge(item.rank)}</td>
+            <td style="text-align: center; font-size: 0.9em;">
+                <div><span class="tournament-format-tc">${formatTimeControl(item.timeControl, item.timeClass)}</span></div>
+                <div>${escapeHTML(variantName)} ${variantIcon}</div>
+                <div>${escapeHTML(item.format)}</div>
+            </td>
+            <td style="text-align: center; color: var(--green-400); font-weight: bold; font-size: 1.05em;">${escapeHTML(item.points)}</td>
+        </tr>`;
     }).join('');
 
-    const html = `<div class="calendar-wrapper">
-                <div style="text-align: center; margin-bottom: 20px;">
-                    <img src="${safeAvatar}" style="width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px; border: 2px solid var(--cyan-300);" alt="${safeUsername}">
-                    <h3 style="margin: 10px 0 5px 0;"><a href="${memberUrl}" target="_blank" rel="noopener noreferrer">${safeUsername}</a></h3>
-                    ${badgeHTML ? `<div style="margin-top: 5px;">${badgeHTML}</div>` : ''}
-                </div>
+    const buildHTML = note => {
+        const badgeHTML = formatAccountBadge(entry.status);
+        const verificationHTML = note
+            ? `<p class="account-verification-note" role="status" style="margin: 10px auto 0; max-width: 560px; color: var(--neutral-300, #cbd5e1); font-size: .86rem;">${escapeHTML(note)}</p>`
+            : '';
 
-                <div class="score-detail-table-scroll">
-                    <table class="styled-table score-detail-table">
-                    <thead>
-                        <tr>
-                            <th>Giải Đấu</th>
-                            <th style="text-align: center;">Thành tích</th>
-                            <th style="text-align: center;">Thể lệ</th>
-                            <th style="text-align: center;">Điểm</th>
-                        </tr>
-                    </thead>
+        return `<div class="calendar-wrapper">
+            <div style="text-align: center; margin-bottom: 20px;">
+                <img src="${escapeHTML(safeHttpUrl(entry.avatar, DEFAULT_AVATAR))}" style="width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px; border: 2px solid var(--cyan-300);" alt="${safeUsername}">
+                <h3 style="margin: 10px 0 5px 0;"><a href="${memberUrl}" target="_blank" rel="noopener noreferrer">${safeUsername}</a></h3>
+                ${badgeHTML ? `<div style="margin-top: 5px;">${badgeHTML}</div>` : ''}
+                ${verificationHTML}
+            </div>
+            <div class="score-detail-table-scroll">
+                <table class="styled-table score-detail-table">
+                    <thead><tr><th>Giải Đấu</th><th style="text-align: center;">Thành tích</th><th style="text-align: center;">Thể lệ</th><th style="text-align: center;">Điểm</th></tr></thead>
                     <tbody>${rows}</tbody>
-                    </table>
-                </div>
-            </div>`;
+                </table>
+            </div>
+        </div>`;
+    };
 
-    modal.show(`Lịch sử lọt top 6 của ${username}`, html);
+    const needsVerification = provider === 'chesscom' && entry.statusVerified !== true;
+    modal.show(title, buildHTML(needsVerification
+        ? 'Đang xác minh tài khoản trực tiếp với Chess.com…'
+        : entry.statusVerified ? 'Trạng thái đã được xác minh trực tiếp với Chess.com.' : ''));
+
+    if (!needsVerification) return;
+    verifyChessComProfile(username).then(profile => {
+        setPlayerProfile(provider, username, profile.avatar, profile.status, true);
+        updatePlayerStatusCells(provider, username, profile);
+        if (document.getElementById('modal-player-name')?.textContent !== title) return;
+        document.getElementById('modal-score-breakdown').innerHTML = buildHTML('Đã xác minh trực tiếp với Chess.com.');
+    }).catch(() => {
+        if (document.getElementById('modal-player-name')?.textContent !== title) return;
+        const content = document.getElementById('modal-score-breakdown');
+        if (!content) return;
+        content.innerHTML = buildHTML('Không thể xác minh trực tiếp lúc này. Điều đó không đồng nghĩa tài khoản đang hoạt động.');
+        const note = content.querySelector('.account-verification-note');
+        if (note) note.style.color = 'var(--yellow-400, #facc15)';
+    });
 }
-
 function showCustomVariantModal(setup) {
     modal.show('Thế cờ ban đầu', `<div class="calendar-wrapper" style="padding: 20px; color: var(--neutral-100); word-break: break-all;">Xem thế cờ: <a href="https://lichess.org/analysis/${encodeURIComponent(setup)}" target="_blank" rel="noopener noreferrer">${escapeHTML(setup)}</a></div>`);
 }
 
 function getStoredProfile(profiles, provider, username) {
-    const key = `${provider}:${username.toLowerCase()}`;
-    if (profiles[key]) return profiles[key];
-    if (provider === 'chesscom') {
-        for (const [source, display] of SPECIAL_PLAYERS) {
-            if (display.toLowerCase() === username.toLowerCase() && profiles[`chesscom:${source}`]) {
-                return profiles[`chesscom:${source}`];
-            }
+    if (provider !== 'chesscom') return { avatar: '', status: 'N/A' };
+
+    const direct = getChessComProfileFromMap(profiles, username);
+    if (direct.status !== 'N/A' || direct.avatar) return direct;
+
+    for (const [source, display] of SPECIAL_PLAYERS) {
+        if (display.toLowerCase() === username.toLowerCase()) {
+            const profile = getChessComProfileFromMap(profiles, source);
+            if (profile.status !== 'N/A' || profile.avatar) return profile;
         }
     }
-    return { avatar: '', status: 'N/A' };
+    return direct;
 }
 
 function formatVariantLink(variant, setup) {
@@ -297,7 +305,7 @@ async function init(type = 'tvlt', containerId = 'tournament-table') {
     const profiles = eventData.profiles || {};
     const loadAvatars = createAvatarLoader(
         (username, provider) => Promise.resolve(getStoredProfile(profiles, provider, username)),
-        ({ username, provider, avatar, status }) => setPlayerProfile(provider, username, avatar, status)
+        ({ username, provider, avatar, status, verified }) => setPlayerProfile(provider, username, avatar, status, verified)
     );
 
     const records = tournaments.map((tour, index) => ({ tour, index }));

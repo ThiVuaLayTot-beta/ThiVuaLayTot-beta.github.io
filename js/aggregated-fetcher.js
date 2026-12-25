@@ -9,7 +9,8 @@ if (!common) {
 }
 const {
     CHESS_COM_URL, DEFAULT_AVATAR, TOP_PLAYERS, VARIANTS,
-    escapeHTML, safeHttpUrl, iconHTML, getRankBadge, formatAccountBadge, formatTimeControl,
+    escapeHTML, safeHttpUrl, iconHTML, getRankBadge, normalizeAccountStatus, formatAccountBadge, formatTimeControl,
+    getChessComProfileFromMap, verifyChessComProfile, updatePlayerStatusCells,
     formatTimestamp, createAvatarLoader, createModalManager, loadTournamentData
 } = common;
 
@@ -105,6 +106,7 @@ function renderPlayerCell(player, monthId) {
     return `<td class="player-cell clickable-player"
                     data-month="${escapeHTML(monthId || '')}"
                     data-player-username="${safeUsername}"
+                    data-provider="chesscom"
                     data-avatar="${escapeHTML(DEFAULT_AVATAR)}"
                     data-status="N/A"
                     style="cursor: pointer;">
@@ -245,10 +247,8 @@ function showPlayerModal(cell) {
     if (!player) return;
 
     const safeUsername = escapeHTML(player.username);
-    const safeAvatar = escapeHTML(safeHttpUrl(cell.dataset.avatar, DEFAULT_AVATAR));
     const profileUrl = `${CHESS_COM_URL}/member/${encodeURIComponent(player.username)}`;
-    const badgeHTML = formatAccountBadge(cell.dataset.status);
-
+    const title = `Tổng kết kỳ thủ ${player.username}`;
     const rows = player.breakdown
         .map(item => ({ item, tour: month.tournamentsById.get(item.tourId) }))
         .filter(({ tour }) => tour)
@@ -258,36 +258,55 @@ function showPlayerModal(cell) {
     const staleNotice = month.stale || month.hasError
         ? '<p style="color:var(--yellow-400,#f59e0b);font-weight:600;">Dữ liệu tháng đang sử dụng bản lưu trước do một số nguồn chưa cập nhật được.</p>'
         : '';
-    const html = `<div class="calendar-wrapper">
-                ${staleNotice}
-                <div style="text-align: center; margin-bottom: 20px;">
-                    <img src="${safeAvatar}" style="width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px; border: 2px solid var(--cyan-300);" alt="${safeUsername}">
-                    <h3 style="margin: 10px 0 5px 0;"><a href="${profileUrl}" target="_blank" rel="noopener noreferrer">${safeUsername}</a></h3>
-                    ${badgeHTML ? `<div style="margin-top: 5px;">${badgeHTML}</div>` : ''}
-                </div>
+    const buildHTML = note => {
+        const badgeHTML = formatAccountBadge(cell.dataset.status);
+        const verificationHTML = note
+            ? `<p class="account-verification-note" role="status" style="margin: 10px auto 0; max-width: 560px; color: var(--neutral-300, #cbd5e1); font-size: .86rem;">${escapeHTML(note)}</p>`
+            : '';
 
-                <div style="margin-bottom: 25px;">
-                    <h4 style="color: var(--cyan-300); margin: 0 0 10px 0; font-size: 1.05em; display: flex; align-items: center; gap: 6px;">
-                        <i class="bx bx-calendar"></i> Tổng kết Tháng ${escapeHTML(monthId || '')}
-                    </h4>
-                    <table class="styled-table score-detail-table" style="width: 100%;">
-                        <thead><tr><th>Giải đấu</th><th style="text-align: center;">Thể lệ</th><th style="text-align: center;">Điểm</th></tr></thead>
-                        <tbody>${rows}</tbody>
-                <tfoot>
-                    <tr style="border-top: 2px solid var(--cyan-300); background-color: rgba(0, 255, 255, 0.05);">
+        return `<div class="calendar-wrapper">
+            ${staleNotice}
+            <div style="text-align: center; margin-bottom: 20px;">
+                <img src="${escapeHTML(safeHttpUrl(cell.dataset.avatar, DEFAULT_AVATAR))}" style="width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px; border: 2px solid var(--cyan-300);" alt="${safeUsername}">
+                <h3 style="margin: 10px 0 5px 0;"><a href="${profileUrl}" target="_blank" rel="noopener noreferrer">${safeUsername}</a></h3>
+                ${badgeHTML ? `<div style="margin-top: 5px;">${badgeHTML}</div>` : ''}
+                ${verificationHTML}
+            </div>
+            <div style="margin-bottom: 25px;">
+                <h4 style="color: var(--cyan-300); margin: 0 0 10px 0; font-size: 1.05em; display: flex; align-items: center; gap: 6px;"><i class="bx bx-calendar"></i> Tổng kết Tháng ${escapeHTML(monthId || '')}</h4>
+                <table class="styled-table score-detail-table" style="width: 100%;">
+                    <thead><tr><th>Giải đấu</th><th style="text-align: center;">Thể lệ</th><th style="text-align: center;">Điểm</th></tr></thead>
+                    <tbody>${rows}</tbody>
+                    <tfoot><tr style="border-top: 2px solid var(--cyan-300); background-color: rgba(0, 255, 255, 0.05);">
                         <td style="font-weight: bold; color: var(--cyan-300);">TỔNG CỘNG THÁNG</td>
                         <td style="text-align: center; color: var(--blue-400);">${player.breakdown.length} giải</td>
-                        <td style="text-align: center; color: var(--yellow-400); font-weight: bold; font-size: 1.15em;">
-                            ${escapeHTML(player.totalPoints)}
-                        </td>
-                    </tr>
-                </tfoot>
+                        <td style="text-align: center; color: var(--yellow-400); font-weight: bold; font-size: 1.15em;">${escapeHTML(player.totalPoints)}</td>
+                    </tr></tfoot>
                 </table>
-                </div>${renderTop6History(player.username)}</div>`;
+            </div>
+            ${renderTop6History(player.username)}
+        </div>`;
+    };
 
-    modal.show(`Tổng kết kỳ thủ ${player.username}`, html);
+    const needsVerification = cell.dataset.statusVerified !== 'true';
+    modal.show(title, buildHTML(needsVerification
+        ? 'Đang xác minh tài khoản trực tiếp với Chess.com…'
+        : cell.dataset.statusVerified === 'true' ? 'Trạng thái đã được xác minh trực tiếp với Chess.com.' : ''));
+
+    if (!needsVerification) return;
+    verifyChessComProfile(player.username).then(profile => {
+        updatePlayerStatusCells('chesscom', player.username, profile);
+        if (document.getElementById('modal-player-name')?.textContent !== title) return;
+        document.getElementById('modal-score-breakdown').innerHTML = buildHTML('Đã xác minh trực tiếp với Chess.com.');
+    }).catch(() => {
+        if (document.getElementById('modal-player-name')?.textContent !== title) return;
+        const content = document.getElementById('modal-score-breakdown');
+        if (!content) return;
+        content.innerHTML = buildHTML('Không thể xác minh trực tiếp lúc này. Điều đó không đồng nghĩa tài khoản đang hoạt động.');
+        const note = content.querySelector('.account-verification-note');
+        if (note) note.style.color = 'var(--yellow-400, #facc15)';
+    });
 }
-
 function showMonthModal(monthId) {
     const month = monthStore.get(monthId);
     if (!month) return;
@@ -369,10 +388,11 @@ async function loadMonths(months, eventData) {
 
     window.sortTournamentRows?.();
     const loadAvatars = createAvatarLoader(
-        username => Promise.resolve(profiles[`chesscom:${username.toLowerCase()}`] || { avatar:'', status:'N/A' }),
-        ({ avatar, status, cells }) => cells.forEach(cell => {
+        username => Promise.resolve(getChessComProfileFromMap(profiles, username)),
+        ({ avatar, status, verified, cells }) => cells.forEach(cell => {
             cell.dataset.avatar = avatar;
-            cell.dataset.status = status;
+            cell.dataset.status = normalizeAccountStatus(status);
+            if (verified) cell.dataset.statusVerified = 'true';
         })
     );
 
