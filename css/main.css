@@ -1924,9 +1924,26 @@ button:disabled, input:disabled, select:disabled, textarea:disabled, .btn:disabl
     margin-top: 6px;
     transform: none;
   }
-  .page-header .nav-search-btn { margin-left: 0; margin-right: 8px; }
+  .page-header .nav-search-btn {
+    position: static;
+    top: auto;
+    right: auto;
+    margin: 0 8px 0 0;
+    transform: none;
+  }
 }
 @media (min-width: 1025px) {
+  .page-header .nav-cta--mobile {
+    width: 150px;
+    justify-content: center;
+  }
+  #open-search-btn.nav-search-btn {
+    position: absolute;
+    top: 50%;
+    right: calc(clamp(16px, 3vw, 42px) + 160px);
+    margin: 0;
+    transform: translateY(-50%);
+  }
   .page-header .nav-cta--mobile:hover { transform: translateY(-50%); }
 }
 @media (prefers-reduced-motion: reduce) {
