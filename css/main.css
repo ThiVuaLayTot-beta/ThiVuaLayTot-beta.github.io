@@ -1512,7 +1512,7 @@ body {
                                                                                                                         display: inline-flex !important;
                                                                                                                             align-items: center !important;
                                                                                                                                 justify-content: center !important;
-                                                                                                                                    border-radius: 50% !important;
+                                                                                                                                    border-radius: 11px !important;
                                                                                                                                         font-size: 1.1rem !important;
                                                                                                                                           }
 
@@ -1915,6 +1915,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled, .btn:disabl
   }
   .page-header .nav-menu .dropdown.active > .dropdown-menu { display: grid; }
   .page-header .nav-menu .dropdown-menu a { white-space: normal; }
+  .page-header .nav-menu .dropdown.active > .dropdown-menu { transform: none; }
   .page-header .nav-cta--mobile {
     position: static;
     display: flex;
