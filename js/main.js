@@ -427,6 +427,7 @@ function initializeNavigation() {
         const openDropdown = dropdowns.find((dropdown) => dropdown.classList.contains("active"));
         if (openDropdown) {
             setDropdownState(openDropdown, false);
+            delete openDropdown.dataset.pinned;
             openDropdown.dataset.escapeClosed = "true";
             openDropdown.querySelector(".dropdown-trigger")?.focus();
             return;
