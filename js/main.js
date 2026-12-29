@@ -324,6 +324,7 @@ function initializeNavigation() {
         cancelDropdownClose();
         dropdowns.forEach((dropdown) => {
             delete dropdown.dataset.escapeClosed;
+            delete dropdown.dataset.pinned;
             setDropdownState(dropdown, false);
         });
     }
@@ -361,6 +362,7 @@ function initializeNavigation() {
         cancelDropdownClose();
         closeTimer = window.setTimeout(() => {
             closeTimer = 0;
+            if (dropdown.dataset.pinned === "true") return;
             if (!dropdown.matches(":hover") && !dropdown.contains(document.activeElement)) {
                 delete dropdown.dataset.escapeClosed;
                 setDropdownState(dropdown, false);
@@ -381,12 +383,16 @@ function initializeNavigation() {
 
         trigger.addEventListener("click", (event) => {
             event.preventDefault();
-            const shouldOpen = !dropdown.classList.contains("active");
+            const shouldOpen = isMobileNav()
+                ? !dropdown.classList.contains("active")
+                : dropdown.dataset.pinned !== "true";
 
             closeDropdowns();
             setDropdownState(dropdown, shouldOpen);
 
-            if (!shouldOpen && !isMobileNav()) {
+            if (shouldOpen && !isMobileNav()) {
+                dropdown.dataset.pinned = "true";
+            } else if (!shouldOpen && !isMobileNav()) {
                 dropdown.dataset.escapeClosed = "true";
             }
         });
