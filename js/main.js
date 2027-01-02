@@ -248,7 +248,7 @@
 "use strict";
 
 const byId = (id) => document.getElementById(id);
-const mobileNavQuery = window.matchMedia("(max-width: 1024px)");
+const mobileNavQuery = window.matchMedia("(max-width: 1150px)");
 const isMobileNav = () => mobileNavQuery.matches;
 
 function removeVietnameseTones(value) {
