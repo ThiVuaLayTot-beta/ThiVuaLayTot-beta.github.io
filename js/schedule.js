@@ -143,6 +143,8 @@ const STATE = {
 let typeCheckboxes = [];
 let searchTimer = 0;
 const eventByElement = new WeakMap();
+let modalDefaults = null;
+let modalResetTimer = 0;
 
 function cacheDOMElements() {
     const byId = id => document.getElementById(id);
@@ -158,7 +160,6 @@ function cacheDOMElements() {
         calendarWrapper: byId('calendar-wrapper'),
         timelineWrapper: byId('timeline-wrapper'),
         timelineContainer: byId('timeline-container'),
-        scheduleSkeleton: byId('schedule-skeleton'),
         calendarBody: byId('calendar-body'),
         monthTitle: byId('month-title'),
         previousMonthButton: byId('btn-prev-month'),
@@ -177,6 +178,7 @@ function cacheDOMElements() {
         schedulePrizeFilter: byId('schedule-prize-filter'),
         scheduleTypeGroup: byId('schedule-type-group'),
         eventModal: byId('eventModal'),
+        modalContentWrapper: document.querySelector('.cc-modal-content-wrapper'),
         modalName: byId('modal-name'),
         modalCategory: byId('modal-category'),
         modalOrganizer: byId('modal-organizer'),
@@ -194,6 +196,7 @@ function cacheDOMElements() {
     DOM.modalDialog = DOM.eventModal?.querySelector('.cc-modal-dialog') || null;
     DOM.modalCloseButton = DOM.eventModal?.querySelector('.cc-modal-close') || null;
     DOM.categoryLabel = DOM.categoryButton?.querySelector('[data-filter-label], .tour-dropdown-btn-content span') || null;
+    captureModalDefaults();
 }
 
 const HTML_ESCAPES = Object.freeze({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' });
@@ -731,6 +734,48 @@ function getCalendarDays(year, month) {
     });
 }
 
+function renderCalendarSkeleton() {
+    if (!DOM.calendarBody || STATE.displayYear === undefined || STATE.displayMonth === undefined) return;
+
+    const today = getVietnamToday();
+    const todayKey = dateKeyOf(today.year, today.month, today.date);
+    const days = getCalendarDays(STATE.displayYear, STATE.displayMonth);
+    const rows = document.createDocumentFragment();
+
+    for (let index = 0; index < days.length; index += 7) {
+        const row = document.createElement('tr');
+
+        days.slice(index, index + 7).forEach(({ day, month, year, isCurrentMonth }) => {
+            const key = dateKeyOf(year, month, day);
+            const cell = document.createElement('td');
+            cell.classList.toggle('other-month', !isCurrentMonth);
+            cell.classList.toggle('today', key === todayKey);
+
+            const dayNumber = document.createElement('div');
+            dayNumber.className = 'day-number';
+            dayNumber.textContent = String(day);
+
+            const eventsContainer = document.createElement('div');
+            eventsContainer.className = 'events-container';
+
+            for (let placeholderIndex = 0; placeholderIndex < 2; placeholderIndex++) {
+                const placeholder = document.createElement('span');
+                placeholder.className = 'schedule-skeleton-event';
+                placeholder.setAttribute('aria-hidden', 'true');
+                placeholder.style.setProperty('--skeleton-index', String(placeholderIndex));
+                eventsContainer.appendChild(placeholder);
+            }
+
+            cell.append(dayNumber, eventsContainer);
+            row.appendChild(cell);
+        });
+
+        rows.appendChild(row);
+    }
+
+    DOM.calendarBody.replaceChildren(rows);
+}
+
 function groupEventsByDay(events) {
     const byDay = new Map();
     events.forEach(tournament => {
@@ -745,6 +790,21 @@ function groupEventsByDay(events) {
 
 const HOVER_QUERY = window.matchMedia('(hover: hover) and (pointer: fine)');
 let activeTooltipTrigger = null;
+let tooltipHideTimer = 0;
+
+function cancelScheduleTooltipHide() {
+    if (!tooltipHideTimer) return;
+    window.clearTimeout(tooltipHideTimer);
+    tooltipHideTimer = 0;
+}
+
+function deferScheduleTooltipHide() {
+    cancelScheduleTooltipHide();
+    tooltipHideTimer = window.setTimeout(() => {
+        tooltipHideTimer = 0;
+        hideScheduleTooltip();
+    }, 180);
+}
 
 function getScheduleTooltipElement() {
     let tooltip = document.getElementById('schedule-event-tooltip');
@@ -754,6 +814,12 @@ function getScheduleTooltipElement() {
         tooltip.className = 'schedule-event-tooltip';
         tooltip.setAttribute('role', 'tooltip');
         tooltip.setAttribute('aria-hidden', 'true');
+        tooltip.addEventListener('pointerenter', cancelScheduleTooltipHide);
+        tooltip.addEventListener('pointerleave', deferScheduleTooltipHide);
+        tooltip.addEventListener('focusin', cancelScheduleTooltipHide);
+        tooltip.addEventListener('focusout', event => {
+            if (!tooltip.contains(event.relatedTarget)) deferScheduleTooltipHide();
+        });
         document.body.appendChild(tooltip);
     }
     return tooltip;
@@ -761,8 +827,9 @@ function getScheduleTooltipElement() {
 
 function showScheduleTooltip(icon) {
     if (!HOVER_QUERY.matches) return;
+    cancelScheduleTooltipHide();
     const tooltip = getScheduleTooltipElement();
-    tooltip.textContent = icon.dataset.tooltip || '';
+    tooltip.innerHTML = renderMarkdownLinks(icon.dataset.tooltip || '');
     tooltip.style.left = '0px';
     tooltip.style.top = '0px';
     tooltip.hidden = false;
@@ -783,6 +850,7 @@ function showScheduleTooltip(icon) {
 }
 
 function hideScheduleTooltip() {
+    cancelScheduleTooltipHide();
     if (!activeTooltipTrigger) return;
     const tooltip = document.getElementById('schedule-event-tooltip');
     activeTooltipTrigger.removeAttribute('aria-describedby');
@@ -811,7 +879,8 @@ function createEventIcon(tournament) {
     ].filter(Boolean).join(' ');
 
     const spokenTime = tournament.hasStartTime ? ` lúc ${padZero(parts.hours)} giờ ${padZero(parts.minutes)}` : '';
-    icon.setAttribute('aria-label', `Xem chi tiết ${eventName}${spokenTime}`);
+    const accessibleEventName = eventName.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+    icon.setAttribute('aria-label', `Xem chi tiết ${accessibleEventName}${spokenTime}`);
 
     const timeLabel = tournament.hasStartTime ? `${padZero(parts.hours)}:${padZero(parts.minutes)}` : 'Chưa có giờ bắt đầu';
     icon.dataset.tooltip = `${eventName}\n${timeLabel} · ${status}\n${tournament.eventRules || 'Chưa có thông tin thể lệ'}`;
@@ -831,19 +900,82 @@ function renderCalendar(eventsByDay) {
     const today = getVietnamToday();
     const todayKey = dateKeyOf(today.year, today.month, today.date);
     const days = getCalendarDays(STATE.displayYear, STATE.displayMonth);
-    const rows = document.createDocumentFragment();
+    const existingCells = Array.from(DOM.calendarBody.querySelectorAll('td'));
+    const hasSkeleton = existingCells.length === days.length &&
+        existingCells.every(cell => {
+            const container = cell.querySelector('.events-container');
+            return container && !container.classList.contains('is-transitioning') &&
+                container.querySelectorAll('.schedule-skeleton-event').length === 2;
+        });
 
+    if (hasSkeleton) {
+        const skeletonIcons = [];
+        const enteringIcons = [];
+        const transitioningContainers = [];
+
+        existingCells.forEach((cell, index) => {
+            const { day, month, year, isCurrentMonth } = days[index];
+            const key = dateKeyOf(year, month, day);
+            const eventsContainer = cell.querySelector('.events-container');
+            const placeholders = Array.from(eventsContainer.querySelectorAll('.schedule-skeleton-event'));
+            const dayNumber = cell.querySelector('.day-number');
+
+            cell.dataset.dateKey = key;
+            cell.classList.toggle('other-month', !isCurrentMonth);
+            cell.classList.toggle('today', key === todayKey);
+            if (dayNumber) dayNumber.textContent = String(day);
+
+            eventsContainer.classList.add('is-transitioning');
+            transitioningContainers.push(eventsContainer);
+
+            placeholders.forEach((placeholder, placeholderIndex) => {
+                placeholder.style.left = placeholderIndex === 0
+                    ? 'calc(50% - 30px)'
+                    : 'calc(50% + 30px)';
+                placeholder.classList.add('is-hiding');
+                skeletonIcons.push(placeholder);
+            });
+
+            const dayEvents = eventsByDay.get(key) || [];
+            dayEvents.forEach((tournament, eventIndex) => {
+                const icon = createEventIcon(tournament);
+                const offset = (eventIndex - (dayEvents.length - 1) / 2) * 60;
+                icon.classList.add('is-revealing');
+                icon.style.left = offset === 0
+                    ? '50%'
+                    : `calc(50% ${offset < 0 ? '-' : '+'} ${Math.abs(offset)}px)`;
+                eventsContainer.appendChild(icon);
+                enteringIcons.push(icon);
+            });
+        });
+
+        const revealDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 360;
+        window.setTimeout(() => {
+            skeletonIcons.forEach(icon => icon.remove());
+            enteringIcons.forEach(icon => {
+                icon.classList.remove('is-revealing');
+                icon.style.removeProperty('left');
+            });
+            transitioningContainers.forEach(container => {
+                container.classList.remove('is-transitioning');
+            });
+        }, revealDuration);
+        return;
+    }
+
+    const rows = document.createDocumentFragment();
     for (let index = 0; index < days.length; index += 7) {
         const row = document.createElement('tr');
         days.slice(index, index + 7).forEach(({ day, month, year, isCurrentMonth }) => {
             const key = dateKeyOf(year, month, day);
             const cell = document.createElement('td');
+            cell.dataset.dateKey = key;
             cell.classList.toggle('other-month', !isCurrentMonth);
             cell.classList.toggle('today', key === todayKey);
 
             const dayNumber = document.createElement('div');
             dayNumber.className = 'day-number';
-            dayNumber.textContent = day;
+            dayNumber.textContent = String(day);
 
             const eventsContainer = document.createElement('div');
             eventsContainer.className = 'events-container';
@@ -862,6 +994,7 @@ function bindCalendarEvents() {
     if (!body) return;
     const iconOf = event => event.target.closest?.('.event-icon') || null;
     const isInternalMove = (event, icon) => icon.contains(event.relatedTarget);
+    const isTooltipTarget = target => target instanceof Element && Boolean(target.closest('#schedule-event-tooltip'));
 
     body.addEventListener('click', event => {
         const icon = iconOf(event);
@@ -875,14 +1008,16 @@ function bindCalendarEvents() {
     });
     body.addEventListener('pointerout', event => {
         const icon = iconOf(event);
-        if (icon && !isInternalMove(event, icon)) hideScheduleTooltip();
+        if (icon && !isInternalMove(event, icon) && !isTooltipTarget(event.relatedTarget)) {
+            deferScheduleTooltipHide();
+        }
     });
     body.addEventListener('focusin', event => {
         const icon = iconOf(event);
         if (icon) showScheduleTooltip(icon);
     });
     body.addEventListener('focusout', event => {
-        if (iconOf(event)) hideScheduleTooltip();
+        if (iconOf(event) && !isTooltipTarget(event.relatedTarget)) deferScheduleTooltipHide();
     });
 }
 
@@ -940,6 +1075,74 @@ function updateModalEventNavigation(tournament) {
     }
 }
 
+function captureModalDefaults() {
+    if (!DOM.eventModal) return;
+    modalDefaults = {
+        name: DOM.modalName?.textContent || '',
+        category: DOM.modalCategory?.innerHTML || '',
+        organizer: DOM.modalOrganizer?.innerHTML || '',
+        time: DOM.modalTime?.textContent || '',
+        gameRules: DOM.modalGameRules?.innerHTML || '',
+        eventRules: DOM.modalEventRules?.innerHTML || '',
+        bannerSrc: DOM.modalBanner?.getAttribute('src') || DEFAULT_BANNER,
+        bannerAlt: DOM.modalBanner?.getAttribute('alt') || 'Biểu ngữ giải đấu',
+        logoSrc: DOM.modalLogo?.getAttribute('src') || DEFAULT_LOGO,
+        logoAlt: DOM.modalLogo?.getAttribute('alt') || 'Logo câu lạc bộ',
+        logoHref: DOM.modalLogoLink?.getAttribute('href') || '/events',
+        logoRel: DOM.modalLogoLink?.getAttribute('rel') || 'noopener noreferrer',
+        eventType: DOM.modalEventTypeLabel?.textContent || ''
+    };
+}
+
+function resetModalToDefault() {
+    if (!DOM.eventModal || !modalDefaults) return;
+
+    DOM.modalName.textContent = modalDefaults.name;
+    DOM.modalCategory.innerHTML = modalDefaults.category;
+    DOM.modalOrganizer.innerHTML = modalDefaults.organizer;
+    DOM.modalTime.textContent = modalDefaults.time;
+    DOM.modalGameRules.innerHTML = modalDefaults.gameRules;
+    DOM.modalEventRules.innerHTML = modalDefaults.eventRules;
+
+    if (DOM.modalBanner) {
+        DOM.modalBanner.alt = modalDefaults.bannerAlt;
+        setSafeImageSource(DOM.modalBanner, modalDefaults.bannerSrc, DEFAULT_BANNER);
+    }
+    if (DOM.modalLogo) {
+        DOM.modalLogo.alt = modalDefaults.logoAlt;
+        setSafeImageSource(DOM.modalLogo, modalDefaults.logoSrc, DEFAULT_LOGO);
+    }
+    if (DOM.modalLogoLink) {
+        DOM.modalLogoLink.href = safeUrl(modalDefaults.logoHref, '/events');
+        DOM.modalLogoLink.rel = modalDefaults.logoRel;
+    }
+
+    DOM.modalActionButtons?.replaceChildren();
+    if (DOM.modalActionButtons) DOM.modalActionButtons.hidden = true;
+    [DOM.modalPreviousEventButton, DOM.modalNextEventButton].forEach(button => {
+        if (!button) return;
+        button.disabled = true;
+        delete button.dataset.uiTooltip;
+    });
+    if (DOM.modalEventTypeLabel) DOM.modalEventTypeLabel.textContent = modalDefaults.eventType;
+    if (DOM.modalDialog) DOM.modalDialog.scrollTop = 0;
+    DOM.modalContentWrapper?.scrollTo?.(0, 0);
+    STATE.activeModalTournament = null;
+}
+
+function scheduleModalReset() {
+    window.clearTimeout(modalResetTimer);
+    modalResetTimer = window.setTimeout(() => {
+        modalResetTimer = 0;
+        if (!DOM.eventModal?.classList.contains('open')) resetModalToDefault();
+    }, 280);
+}
+
+function cancelModalReset() {
+    window.clearTimeout(modalResetTimer);
+    modalResetTimer = 0;
+}
+
 function navigateModalEvent(direction) {
     const current = STATE.activeModalTournament;
     if (!current) return;
@@ -961,6 +1164,7 @@ function navigateModalEvent(direction) {
 function openModal(tournament) {
     hideScheduleTooltip();
     if (!DOM.eventModal || !tournament) return;
+    cancelModalReset();
 
     const isAlreadyOpen = DOM.eventModal.classList.contains('open');
     if (!isAlreadyOpen) {
@@ -1012,6 +1216,7 @@ function closeModal() {
     if (DOM.modalNextEventButton) DOM.modalNextEventButton.disabled = true;
     STATE.lastFocusedElement?.focus?.();
     STATE.lastFocusedElement = null;
+    scheduleModalReset();
 }
 
 function trapModalFocus(event) {
@@ -1673,9 +1878,16 @@ function setScheduleState(state) {
     setDisplay(DOM.loadingState, state === 'loading' ? 'block' : 'none');
     setDisplay(DOM.errorState, state === 'error' ? 'block' : 'none');
     setDisplay(DOM.emptyState, state === 'empty' ? 'block' : 'none');
-    setDisplay(DOM.scheduleSkeleton, state === 'loading' ? 'block' : 'none');
 
-    if (state === 'loading' || state === 'error' || state === 'empty') {
+    if (state === 'loading') {
+        setDisplay(DOM.calendarWrapper, 'block');
+        setDisplay(DOM.timelineWrapper, 'none');
+        DOM.calendarWrapper?.setAttribute('aria-hidden', 'true');
+        return;
+    }
+
+    DOM.calendarWrapper?.removeAttribute('aria-hidden');
+    if (state === 'error' || state === 'empty') {
         setDisplay(DOM.calendarWrapper, 'none');
         setDisplay(DOM.timelineWrapper, 'none');
     }
@@ -1741,7 +1953,6 @@ function showSchedule() {
     STATE.displayMonth = STATE.initialMonth?.month ?? today.month;
     renderActiveView();
 
-    DOM.calendarWrapper?.classList.add('schedule-entrance');
 }
 
 async function refreshScheduleData() {
@@ -1829,6 +2040,13 @@ function initialize() {
     cacheDOMElements();
     refreshTypeCheckboxes();
     loadFiltersFromURL();
+
+    const today = getVietnamToday();
+    STATE.displayMonth = STATE.initialMonth?.month ?? today.month;
+    STATE.displayYear = STATE.initialMonth?.year ?? today.year;
+    updateMonthHeading();
+    renderCalendarSkeleton();
+
     initializeEventListeners();
     loadTournaments();
 }
