@@ -49,8 +49,8 @@ schedule_css: /css/schedule.css
                     <div class="month-display">
                         <div class="month-display-value">
                             <span class="month-title" id="month-title">
-                                <button type="button" id="btn-month-select" class="month-box month-select-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="schedule-select-menu" aria-label="Chọn tháng"><span id="month-select-label">Tháng 11</span><i class="bx bx-chevron-down month-select-chevron" aria-hidden="true"></i></button>
-                                <button type="button" id="btn-year-select" class="year-box month-select-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="schedule-select-menu" aria-label="Chọn năm"><span id="year-select-label">2026</span><i class="bx bx-chevron-down month-select-chevron" aria-hidden="true"></i></button>
+                                <button type="button" id="btn-month-select" class="month-box month-select-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="schedule-select-menu" aria-label="Chọn tháng"><span id="month-select-label">Đang tải</span><i class="bx bx-chevron-down month-select-chevron" aria-hidden="true"></i></button>
+                                <button type="button" id="btn-year-select" class="year-box month-select-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="schedule-select-menu" aria-label="Chọn năm"><span id="year-select-label">…</span><i class="bx bx-chevron-down month-select-chevron" aria-hidden="true"></i></button>
                             </span>
                             
                         </div>
@@ -127,10 +127,6 @@ schedule_css: /css/schedule.css
     <section class="schedule-results" aria-label="Kết quả lịch sự kiện">
         <div id="loading" class="loading" role="status" aria-live="polite">
             <span class="schedule-skeleton-label">Đang tải dữ liệu lịch sự kiện…</span>
-            <div id="schedule-skeleton"  class="schedule-skeleton" aria-hidden="true">
-                <div class="schedule-skeleton-weekdays"><span>Thứ 2</span><span>Thứ 3</span><span>Thứ 4</span><span>Thứ 5</span><span>Thứ 6</span><span>Thứ 7</span><span>Chủ Nhật</span></div>
-                <div class="schedule-skeleton-grid"><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span><span class="schedule-skeleton-cell"></span></div>
-            </div>
         </div>
         <div id="calendar-wrapper" style="display: none;">
             <table id="calendar-table">
