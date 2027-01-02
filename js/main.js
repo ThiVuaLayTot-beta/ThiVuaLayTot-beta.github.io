@@ -248,7 +248,7 @@
 "use strict";
 
 const byId = (id) => document.getElementById(id);
-const mobileNavQuery = window.matchMedia("(max-width: 1024px)");
+const mobileNavQuery = window.matchMedia("(max-width: 1150px)");
 const isMobileNav = () => mobileNavQuery.matches;
 
 function removeVietnameseTones(value) {
@@ -322,7 +322,11 @@ function initializeNavigation() {
 
     function closeDropdowns() {
         cancelDropdownClose();
-        dropdowns.forEach((dropdown) => setDropdownState(dropdown, false));
+        dropdowns.forEach((dropdown) => {
+            delete dropdown.dataset.escapeClosed;
+            delete dropdown.dataset.pinned;
+            setDropdownState(dropdown, false);
+        });
     }
 
     function setMobileNavOpen(open) {
@@ -331,7 +335,12 @@ function initializeNavigation() {
         menuButton.setAttribute("aria-label", open ? "Đóng menu điều hướng" : "Mở menu điều hướng");
         document.documentElement.classList.toggle("nav-open", open);
         document.body.classList.toggle("nav-open", open);
-        if (!open) closeDropdowns();
+        if (open) {
+            mobileNav.querySelector(".nav-link, .dropdown-trigger, .nav-cta--mobile")
+                ?.focus({ preventScroll: true });
+        } else {
+            closeDropdowns();
+        }
         if (menuIcon) {
             menuIcon.classList.toggle("bx-x", open);
             menuIcon.classList.toggle("bx-menu", !open);
@@ -353,6 +362,7 @@ function initializeNavigation() {
         cancelDropdownClose();
         closeTimer = window.setTimeout(() => {
             closeTimer = 0;
+            if (dropdown.dataset.pinned === "true") return;
             if (!dropdown.matches(":hover") && !dropdown.contains(document.activeElement)) {
                 delete dropdown.dataset.escapeClosed;
                 setDropdownState(dropdown, false);
@@ -362,9 +372,9 @@ function initializeNavigation() {
 
     // Trên desktop: mở khi trỏ/focus vào, trừ khi người dùng vừa chủ động đóng bằng Esc/click.
     function openDropdownOnDesktop(dropdown) {
-        if (isMobileNav()) return;
+        if (isMobileNav() || dropdown.dataset.escapeClosed === "true") return;
         closeDropdowns();
-        if (dropdown.dataset.escapeClosed !== "true") setDropdownState(dropdown, true);
+        setDropdownState(dropdown, true);
     }
 
     dropdowns.forEach((dropdown) => {
@@ -373,21 +383,28 @@ function initializeNavigation() {
 
         trigger.addEventListener("click", (event) => {
             event.preventDefault();
-            const shouldOpen = !dropdown.classList.contains("active");
+            const shouldOpen = isMobileNav()
+                ? !dropdown.classList.contains("active")
+                : dropdown.dataset.pinned !== "true";
 
             closeDropdowns();
             setDropdownState(dropdown, shouldOpen);
 
-            if (!shouldOpen && !isMobileNav()) {
+            if (shouldOpen && !isMobileNav()) {
+                dropdown.dataset.pinned = "true";
+            } else if (!shouldOpen && !isMobileNav()) {
                 dropdown.dataset.escapeClosed = "true";
-                trigger.blur();
             }
         });
 
         dropdown.addEventListener("pointerenter", () => openDropdownOnDesktop(dropdown));
-        dropdown.addEventListener("focusin", () => openDropdownOnDesktop(dropdown));
         dropdown.addEventListener("pointerleave", () => {
-            if (!isMobileNav()) scheduleDropdownClose(dropdown, DROPDOWN_POINTER_CLOSE_DELAY_MS);
+            if (isMobileNav()) return;
+            if (dropdown.dataset.escapeClosed === "true") {
+                delete dropdown.dataset.escapeClosed;
+                return;
+            }
+            scheduleDropdownClose(dropdown, DROPDOWN_POINTER_CLOSE_DELAY_MS);
         });
         dropdown.addEventListener("focusout", (event) => {
             if (isMobileNav() || dropdown.contains(event.relatedTarget)) return;
@@ -410,6 +427,7 @@ function initializeNavigation() {
         const openDropdown = dropdowns.find((dropdown) => dropdown.classList.contains("active"));
         if (openDropdown) {
             setDropdownState(openDropdown, false);
+            delete openDropdown.dataset.pinned;
             openDropdown.dataset.escapeClosed = "true";
             openDropdown.querySelector(".dropdown-trigger")?.focus();
             return;
@@ -429,6 +447,15 @@ function initializeNavigation() {
 
     mobileNav?.addEventListener("click", (event) => {
         if (event.target.closest("a") && isMobileNav()) closeMobileNav();
+    });
+
+    mobileNav?.addEventListener("focusout", () => {
+        window.requestAnimationFrame(() => {
+            if (!isMobileNav() || !mobileNav.classList.contains("active")) return;
+            const activeElement = document.activeElement;
+            if (mobileNav.contains(activeElement) || menuButton?.contains(activeElement)) return;
+            closeMobileNav();
+        });
     });
 
     markCurrentRoute(mobileNav, dropdowns);
@@ -541,7 +568,7 @@ const SEARCH_MODAL_HTML = `
                     <div class="search-modal-field">
                         <label id="global-search-title" class="visually-hidden" for="global-search-input">Tìm kiếm trên website</label>
                         <input type="search" id="global-search-input" placeholder="Tìm kiếm bài viết, giải đấu..." autocomplete="off">
-                        <small>Ctrl+K để mở · Esc để đóng</small>
+                        <small>Nhấn Esc để đóng</small>
                     </div>
                     <button type="button" id="close-search-modal" class="close-search-btn" aria-label="Đóng tìm kiếm"><span class="bx bx-x" aria-hidden="true"></span></button>
                 </div>
@@ -633,7 +660,7 @@ function initializeGlobalSearch({ mobileNav, closeMobileNav }) {
 
     let searchTimer = 0;
     let index = [];
-    let indexReady = false;
+    let indexState = "idle";
     let indexPromise = null;
     let previousOverflow = "";
 
@@ -651,14 +678,16 @@ function initializeGlobalSearch({ mobileNav, closeMobileNav }) {
 
     function renderResults(query) {
         const normalized = removeVietnameseTones(query);
-        if (!normalized) {
-            showMessage(indexReady
-                ? "Nhập từ khóa để tìm bài viết, giải đấu và các trang của CLB."
-                : "Đang tải dữ liệu tìm kiếm…");
+        if (indexState === "error") {
+            showMessage("Không thể tải dữ liệu tìm kiếm. Đóng rồi mở lại để thử lại.");
             return;
         }
-        if (!indexReady) {
+        if (indexState !== "ready") {
             showMessage("Đang tải dữ liệu tìm kiếm…");
+            return;
+        }
+        if (!normalized) {
+            showMessage("Nhập từ khóa để tìm bài viết, giải đấu và các trang của CLB.");
             return;
         }
 
@@ -681,12 +710,14 @@ function initializeGlobalSearch({ mobileNav, closeMobileNav }) {
     }
 
     function loadIndex() {
-        if (indexReady) {
+        if (indexState === "ready") {
             renderResults(input.value);
             return Promise.resolve(index);
         }
         if (indexPromise) return indexPromise;
 
+        indexState = "loading";
+        showMessage("Đang tải dữ liệu tìm kiếm…");
         indexPromise = fetch("/search.json", { headers: { Accept: "application/json" } })
             .then((response) => {
                 if (!response.ok) throw new Error("HTTP " + response.status);
@@ -695,14 +726,15 @@ function initializeGlobalSearch({ mobileNav, closeMobileNav }) {
             .then((entries) => {
                 if (!Array.isArray(entries)) throw new Error("Chỉ mục tìm kiếm không hợp lệ.");
                 index = parseSearchIndex(entries);
-                indexReady = true;
+                indexState = "ready";
                 renderResults(input.value);
                 return index;
             })
             .catch((error) => {
                 console.error("Không thể tải chỉ mục tìm kiếm:", error);
+                indexState = "error";
                 indexPromise = null;
-                showMessage("Không thể tải dữ liệu tìm kiếm. Hãy thử lại.");
+                showMessage("Không thể tải dữ liệu tìm kiếm. Đóng rồi mở lại để thử lại.");
                 return [];
             });
         return indexPromise;
@@ -774,22 +806,10 @@ function initializeGlobalSearch({ mobileNav, closeMobileNav }) {
         }
     });
 
-    // `event.key` có thể undefined với sự kiện do autofill của trình duyệt tạo ra.
     document.addEventListener("keydown", (event) => {
-        const target = event.target;
-        const isEditingOutsideSearch = target instanceof HTMLElement &&
-            !modal.contains(target) &&
-            (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-
-        if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key?.toLowerCase() === "k") {
-            if (isEditingOutsideSearch) return;
-            event.preventDefault();
-            if (modal.classList.contains("active")) closeModal();
-            else openModal();
-        } else if (event.key === "Escape" && modal.classList.contains("active")) {
-            event.preventDefault();
-            closeModal();
-        }
+        if (event.key !== "Escape" || !modal.classList.contains("active")) return;
+        event.preventDefault();
+        closeModal();
     });
 }
 
